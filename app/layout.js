@@ -5,6 +5,8 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata = {
+  // Dirección pública: con ella las vistas previas (Slack, WhatsApp) encuentran la imagen de opengraph-image.png.
+  metadataBase: new URL(process.env.APP_URL || 'http://localhost:3000'),
   title: 'Panel de seguimiento 4Geeks',
   description: 'Reservas y seguimiento de mentorías de 4Geeks',
 };
