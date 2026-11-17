@@ -140,7 +140,7 @@ Notion sigue vivo mientras las automatizaciones se migran una por una.
 - [ ] Dos columnas en la cohorte: deuda total de proyectos y deuda de obligatorios (`mandatory` del programa).
 - [ ] Inasistencias seguidas: Lucía revisa la API de asistencia de 4Geeks.
 - [ ] Prueba completa de punta a punta.
-- [ ] Automatizaciones en n8n: sync-notion, sync-projects y sync-nps (sync ya corre cada 5 min).
+- [x] Automatizaciones en n8n: sync, sync-notion, sync-projects y sync-nps contra producción (17/11). Pendiente: n8n en un servidor siempre encendido.
 
 ## Pendiente de verificar (a mano)
 
@@ -159,6 +159,8 @@ Notion sigue vivo mientras las automatizaciones se migran una por una.
 - Integración al dashboard operativo y a la plataforma.
 
 ## Hecho
+
+- 2026-11-17 — Puesta en producción en Vercel (console-mentorias.vercel.app, región fra1): pruebas de permisos, flujos y rendimiento con datos simulados (plan de pruebas), permiso recordado 90 s, índices 0024, contraste, ícono y vista previa al compartir, Docker. Vercel Hobby solo publica commits de la cuenta grupal: publicar con PR fusionado por esa cuenta (Create a merge commit).
 
 - 2026-11-16 — O7 parte 7 (código): NPS copiado de Notion, Mi NPS para mentores y resumen con estadísticas para staff; 232 tests.
 
