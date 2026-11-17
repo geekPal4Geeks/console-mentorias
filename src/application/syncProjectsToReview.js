@@ -1,7 +1,8 @@
 // Calcula cuántos proyectos esperan corrección en cada cohorte en curso y lo guarda en Supabase.
 // Va en segundo plano porque una cohorte con micro-cohortes necesita una consulta por cada una.
 import { createStaffTokenProvider } from '../integrations/fourGeeks/auth.js';
-import { fetchMicroCohortIds, fetchDeliveredPendingTasks, fetchActiveStudentIds, fetchCohortProgress, fetchCohortModules } from '../integrations/fourGeeks/assignments.js';
+import { fetchMicroCohortIds, fetchProjectTasks, fetchActiveStudentIds, fetchCohortProgress, fetchCohortModules } from '../integrations/fourGeeks/assignments.js';
+import { debtByStudent, debtTotals } from '../domain/projectDebt.js';
 
 const BATCH = 4;
 
@@ -10,25 +11,35 @@ const BATCH = 4;
  * - Si tiene micro-cohortes se consultan solo las micro-cohortes (los proyectos cuelgan de ellas); si no, la cohorte.
  * - Las micro-cohortes se comparten entre cohortes: solo cuentan las entregas de los alumnos de esta.
  * - Cada entrega cuenta una sola vez.
- * Devuelve { total, micros, students }.
+ * - `debts`: proyectos sin entregar de cada alumno (obligatorios y opcionales), solo si el cliente tiene projectTasks.
+ * Devuelve { total, micros, students, debts }.
  */
 export async function countForCohort({ client, cohortId, cohortSlug }) {
   const [micros, students] = await Promise.all([client.microCohortIds(cohortId), client.activeStudentIds(cohortSlug)]);
   const onlyMicros = micros.filter((id) => id !== cohortId);
   const ids = onlyMicros.length ? onlyMicros : [cohortId];
+  // Con projectTasks se aprovecha la misma recorrida para la deuda de proyectos de cada alumno.
+  const load = client.projectTasks
+    ? (id) => client.projectTasks(id)
+    : async (id) => ({ toReview: await client.pendingTasks(id), undelivered: [] });
   const tasks = new Set();
+  const undelivered = [];
   for (let i = 0; i < ids.length; i += BATCH) {
-    const lists = await Promise.all(ids.slice(i, i + BATCH).map((id) => client.pendingTasks(id)));
-    for (const list of lists) for (const task of list) if (students.has(task.userId)) tasks.add(task.id);
+    const lists = await Promise.all(ids.slice(i, i + BATCH).map(load));
+    for (const list of lists) {
+      for (const task of list.toReview) if (students.has(task.userId)) tasks.add(task.id);
+      undelivered.push(...list.undelivered);
+    }
   }
-  return { total: tasks.size, micros: onlyMicros.length, students: students.size };
+  const result = { total: tasks.size, micros: onlyMicros.length, students: students.size };
+  return client.projectTasks ? { ...result, debts: debtByStudent(undelivered, students) } : result;
 }
 
 /**
  * Recorre las cohortes (con `bc_cohort_id` y `academy_id`) y guarda el total de cada una.
  * Si una falla, se anota y se sigue con las demás: su número anterior no se toca.
  */
-export async function syncProjectsToReview({ cohorts, clientFor, saveCount, saveProgress = null, now, log = () => {} }) {
+export async function syncProjectsToReview({ cohorts, clientFor, saveCount, saveProgress = null, saveDebts = null, now, log = () => {} }) {
   const result = { updated: 0, failed: 0, skipped: 0 };
   for (const cohort of cohorts) {
     if (!cohort.bc_cohort_id || !cohort.academy_id) {
@@ -36,12 +47,17 @@ export async function syncProjectsToReview({ cohorts, clientFor, saveCount, save
       continue;
     }
     try {
-      const { total, micros, students } = await countForCohort({
+      const { total, micros, students, debts } = await countForCohort({
         client: clientFor(cohort.academy_id), cohortId: Number(cohort.bc_cohort_id), cohortSlug: cohort.slug,
       });
       await saveCount(cohort.id, total, now.toISOString());
       result.updated += 1;
       log(`${cohort.slug}: ${total} por corregir (${students} alumnos activos, ${micros} micro-cohortes)`);
+      if (debts && saveDebts) {
+        await saveDebts(cohort.id, debts, now.toISOString());
+        const sum = debtTotals(debts);
+        log(`${cohort.slug}: sin entregar ${sum.mandatory} obligatorios y ${sum.optional} opcionales`);
+      }
     } catch (error) {
       result.failed += 1;
       log(`${cohort.slug}: no se pudo calcular: ${error.message}`);
@@ -88,10 +104,10 @@ export async function runProjectsSync({ env = process.env, now = new Date(), log
     },
     microCohortIds: async (cohortId) => fetchMicroCohortIds({ apiUrl, token: await tokenProvider.get(), academyId, cohortId }),
     activeStudentIds: async (cohortSlug) => fetchActiveStudentIds({ apiUrl, token: await tokenProvider.get(), academyId, cohortSlug }),
-    pendingTasks: (cohortId) => {
+    projectTasks: (cohortId) => {
       const key = `${academyId}:${cohortId}`;
       if (!taskLists.has(key)) {
-        taskLists.set(key, tokenProvider.get().then((token) => fetchDeliveredPendingTasks({ apiUrl, token, academyId, cohortId })));
+        taskLists.set(key, tokenProvider.get().then((token) => fetchProjectTasks({ apiUrl, token, academyId, cohortId })));
       }
       return taskLists.get(key);
     },
@@ -103,5 +119,6 @@ export async function runProjectsSync({ env = process.env, now = new Date(), log
     cohorts, clientFor, now, log,
     saveCount: (id, total, at) => studentRepo.saveProjectsToReview(id, total, at),
     saveProgress: (id, progress) => studentRepo.saveCohortProgress(id, progress),
+    saveDebts: (id, debts, at) => studentRepo.saveProjectDebts(id, debts, at),
   });
 }

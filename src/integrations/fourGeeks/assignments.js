@@ -1,4 +1,5 @@
 // Proyectos de las cohortes en 4Geeks (BreatheCode). Lo usa el proceso programado, con el token de staff.
+import { isUndelivered, isMandatory } from '../../domain/projectDebt.js';
 
 const PAGE = 500;
 const MAX_PAGES = 20;
@@ -159,13 +160,14 @@ export async function fetchActiveStudentIds({ apiUrl, token, academyId, cohortSl
 }
 
 /**
- * Proyectos de esa cohorte (o micro-cohorte) que están entregados y esperando revisión: [{ id, userId }].
- * Hace lo mismo que la vista de entregas de 4Geeks: pide los proyectos de los alumnos activos y filtra acá
- * (entregado = task_status DONE y con delivered_at; esperando revisión = revision_status PENDING), sin depender de
- * los filtros del servidor.
+ * Todos los proyectos de los alumnos activos de esa cohorte (o micro-cohorte), en una sola recorrida:
+ * - `toReview`: entregados y esperando revisión, [{ id, userId }]. Igual que la vista de entregas de 4Geeks
+ *   (task_status DONE, con delivered_at y revision_status PENDING), filtrando acá sin depender del servidor.
+ * - `undelivered`: los que el alumno todavía no entregó, [{ id, userId, mandatory }], para la deuda de proyectos.
  */
-export async function fetchDeliveredPendingTasks({ apiUrl, token, academyId, cohortId, fetchImpl = fetch }) {
-  const tasks = [];
+export async function fetchProjectTasks({ apiUrl, token, academyId, cohortId, fetchImpl = fetch }) {
+  const toReview = [];
+  const undelivered = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const query = new URLSearchParams({ limit: String(PAGE), offset: String(page * PAGE), task_type: 'PROJECT', educational_status: 'ACTIVE' });
     const data = await getJson({ apiUrl, token, academyId, path: `/assignment/academy/cohort/${Number(cohortId)}/task?${query}`, fetchImpl });
@@ -174,11 +176,19 @@ export async function fetchDeliveredPendingTasks({ apiUrl, token, academyId, coh
     for (const task of rows) {
       // Con fecha de entrega: un proyecto marcado como hecho sin entregar nada no tiene qué corregir.
       if (task.task_type === 'PROJECT' && task.task_status === 'DONE' && task.revision_status === 'PENDING' && task.delivered_at) {
-        tasks.push({ id: task.id, userId: Number(task.user?.id) });
+        toReview.push({ id: task.id, userId: Number(task.user?.id) });
+      }
+      if (isUndelivered(task)) {
+        undelivered.push({ id: task.id, userId: Number(task.user?.id), mandatory: isMandatory(task) });
       }
     }
     // Sin paginar (lista) o última página: no hay más.
     if (Array.isArray(data) || rows.length < PAGE) break;
   }
-  return tasks;
+  return { toReview, undelivered };
+}
+
+/** Solo los entregados esperando revisión (ver fetchProjectTasks). */
+export async function fetchDeliveredPendingTasks(options) {
+  return (await fetchProjectTasks(options)).toReview;
 }

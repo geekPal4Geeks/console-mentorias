@@ -6,7 +6,7 @@ import { cohortSummary, sortStudents, cohortStatusLabel, parseCohortMentors, not
 import { slackTeamId, slackProfileUrl, slackIdForEmail } from '../../../../src/integrations/slackLinks.js';
 import SlackButton from '../../../ui/SlackButton.js';
 import { EducationalStatus, StudentAlerts } from '../../StudentBits.js';
-import { statusTone } from '../../../../src/domain/studentView.js';
+import { statusTone, hasDebtSplit } from '../../../../src/domain/studentView.js';
 import { addAbsence } from '../../alumnos/actions.js';
 import SubmitButton from '../../../ui/SubmitButton.js';
 import ReadOnlyIf from '../../../ui/ReadOnlyIf.js';
@@ -88,9 +88,9 @@ export default async function CohortPage({ params, searchParams }) {
           <div className="kpi-note">pago atrasado o alerta cargada</div>
         </article>
         <article className="kpi">
-          <div className="kpi-label"><span className="dot dot-warning" />Proyectos sin entregar</div>
-          <div className="kpi-value">{summary.undelivered}</div>
-          <div className="kpi-note">entre los que cursan</div>
+          <div className="kpi-label"><span className="dot dot-warning" />{summary.debt ? 'Obligatorios sin entregar' : 'Proyectos sin entregar'}</div>
+          <div className="kpi-value">{summary.debt ? summary.debt.mandatory : summary.undelivered}</div>
+          <div className="kpi-note">{summary.debt ? `y ${summary.debt.optional} opcionales · entre los que cursan` : 'entre los que cursan'}</div>
         </article>
         <article className={`kpi${tooManyToReview(toReview) ? ' kpi-danger' : ''}`}>
           <div className="kpi-label"><span className={`dot ${tooManyToReview(toReview) ? 'dot-danger' : 'dot-primary'}`} />Proyectos por corregir</div>
@@ -180,7 +180,12 @@ export default async function CohortPage({ params, searchParams }) {
                   <th scope="col">Alumno</th>
                   <th scope="col" className="col-alerts">Alertas</th>
                   <th scope="col" className="col-tight num">Inasistencias</th>
-                  <th scope="col" className="col-tight num">Sin entregar</th>
+                  {summary.debt ? (
+                    <>
+                      <th scope="col" className="col-tight num" title="Proyectos obligatorios sin entregar, según 4Geeks">Obligatorios sin entregar</th>
+                      <th scope="col" className="col-tight num" title="Proyectos opcionales sin entregar, según 4Geeks">Opcionales</th>
+                    </>
+                  ) : <th scope="col" className="col-tight num">Sin entregar</th>}
                   <th scope="col" className="col-tight num" title="Mentorías realizadas en los últimos 30 días">Mentorías 30 días</th>
                   <th scope="col" className="col-tight col-slack">Slack</th>
                   {isPrework && <th scope="col" className="col-tight num"><span className="visually-hidden">Sumar inasistencia</span></th>}
@@ -211,7 +216,12 @@ export default async function CohortPage({ params, searchParams }) {
                         )}
                       </td>
                       <td className="num">{s.absences ?? '—'}</td>
-                      <td className="num">{s.projects_undelivered ?? '—'}</td>
+                      {summary.debt ? (
+                        <>
+                          <td className="num">{hasDebtSplit(s) ? s.projects_pending_mandatory : '—'}</td>
+                          <td className="num">{hasDebtSplit(s) ? s.projects_pending_optional : '—'}</td>
+                        </>
+                      ) : <td className="num">{s.projects_undelivered ?? '—'}</td>}
                       <td className="num">
                         {recent.get(s.id)?.held ?? 0}
                         {recent.get(s.id)?.absent > 0 && (

@@ -44,7 +44,19 @@ export function cohortSummary(students) {
     withAlerts: active.filter(needsAttention).length,
     absences: active.reduce((sum, s) => sum + (s.absences ?? 0), 0),
     undelivered: active.reduce((sum, s) => sum + (s.projects_undelivered ?? 0), 0),
+    // Separados (de 4Geeks), solo si ya se calcularon para algún alumno; si no, null y se usa el total de Notion.
+    debt: active.some(hasDebtSplit)
+      ? {
+        mandatory: active.reduce((sum, s) => sum + (s.projects_pending_mandatory ?? 0), 0),
+        optional: active.reduce((sum, s) => sum + (s.projects_pending_optional ?? 0), 0),
+      }
+      : null,
   };
+}
+
+/** ¿Ya tiene calculados los proyectos sin entregar separados en obligatorios y opcionales? */
+export function hasDebtSplit(student) {
+  return Number.isInteger(student?.projects_pending_mandatory) && Number.isInteger(student?.projects_pending_optional);
 }
 
 /** Alumnos de una cohorte: primero los que cursan (los que necesitan atención arriba), después el resto; por nombre. */
