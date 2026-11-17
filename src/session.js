@@ -1,5 +1,6 @@
 // Sesión del usuario: el token de 4Geeks en una cookie httpOnly. La contraseña nunca se guarda.
 import { cookies } from 'next/headers';
+import { forgetToken } from './web/authCache.js';
 
 export const SESSION_COOKIE = 'mentorias_token';
 const MAX_AGE_SECONDS = 60 * 60 * 12;
@@ -23,5 +24,7 @@ export async function startSession(token) {
 
 export async function endSession() {
   const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (token) forgetToken(token);
   store.delete(SESSION_COOKIE);
 }

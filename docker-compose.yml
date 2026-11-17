@@ -1,0 +1,15 @@
+# Uso:  docker compose up -d --build     → abre http://localhost:3000
+# Las variables salen del archivo .env de esta carpeta (el mismo que usas con npm run dev).
+services:
+  panel:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+    image: panel-seguimiento
+    env_file: .env
+    environment:
+      NODE_ENV: production
+    ports:
+      - "3000:3000"
+    restart: unless-stopped

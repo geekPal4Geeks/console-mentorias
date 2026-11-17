@@ -1,0 +1,70 @@
+// Enlaces de mentoría reservados por persona y servicio (nombre-apellido-abrev) y estado de cada servicio.
+import { normalizeSlug } from './booking.js';
+
+const STOP = new Set(['de', 'del', 'la', 'el', 'y', 'con', 'en', 'para', 'a', 'the', 'of', 'and', 'with', 'for']);
+
+/** Abreviatura sugerida para un servicio: iniciales de sus palabras ("Mentoría técnica" → "mt"). */
+export function suggestAbbrev(serviceName) {
+  const words = normalizeSlug(serviceName).split('-').filter((w) => w && !STOP.has(w));
+  if (!words.length) return 'srv';
+  if (words.length === 1) return words[0].slice(0, 4);
+  return words.map((w) => (/^\d+$/.test(w) ? w : w[0])).join('').slice(0, 6);
+}
+
+/** Abreviatura válida (solo minúsculas y números) o null. */
+export function cleanAbbrev(value) {
+  const abbrev = normalizeSlug(value).replace(/-/g, '');
+  return abbrev ? abbrev.slice(0, 12) : null;
+}
+
+/** "nombre-apellido" a partir de la primera palabra del nombre y la del apellido. */
+export function personSlug({ firstName, lastName, name }) {
+  const first = normalizeSlug(firstName).split('-')[0];
+  const last = normalizeSlug(lastName).split('-')[0];
+  if (first || last) return [first, last].filter(Boolean).join('-');
+  const parts = normalizeSlug(name).split('-').filter(Boolean);
+  return parts.length > 1 ? `${parts[0]}-${parts[parts.length - 1]}` : parts[0] || 'mentor';
+}
+
+/** Slug libre: base-abrev, y si ya existe, base-abrev-2, -3… */
+export function uniqueSlug(base, abbrev, taken) {
+  const root = normalizeSlug(`${base}-${abbrev}`);
+  if (!taken.has(root)) return root;
+  for (let n = 2; ; n += 1) {
+    const candidate = `${root}-${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
+export const SERVICE_STATUS = {
+  ACTIVE: { label: 'Activo', tone: 'success', hint: 'Los alumnos pueden reservar.' },
+  UNLISTED: { label: 'Activo, no listado', tone: 'info', hint: 'Se puede reservar con el enlace, pero no aparece en el listado público.' },
+  INVITED: { label: 'Invitado', tone: 'warning', hint: 'La agenda existe pero aún no está activa.' },
+  INNACTIVE: { label: 'Inactivo', tone: 'neutral', hint: 'La agenda existe pero está desactivada.' },
+  NONE: { label: 'Sin agenda', tone: 'neutral', hint: 'Todavía no tienes agenda para este servicio.' },
+};
+
+/**
+ * Estado de cada servicio para una persona.
+ * `profiles`: perfiles de mentor de la persona ({ id, slug, bc_status, active, service_ids }).
+ * `links`: enlaces reservados ({ service_id, slug }). `requests`: pedidos pendientes ({ service_id }).
+ * Devuelve [{ service, status, slug, profileId, pending, canRequest, kind }].
+ */
+export function serviceStatuses({ services, profiles, links, requests }) {
+  return services.map((service) => {
+    const profile = profiles.find((p) => (p.service_ids ?? []).includes(service.service_id));
+    const status = profile ? String(profile.bc_status || (profile.active ? 'ACTIVE' : 'INNACTIVE')).toUpperCase() : 'NONE';
+    const link = links.find((l) => l.service_id === service.service_id);
+    const pending = requests.some((r) => r.service_id === service.service_id);
+    const working = status === 'ACTIVE' || status === 'UNLISTED';
+    return {
+      service,
+      status: SERVICE_STATUS[status] ? status : 'INNACTIVE',
+      slug: profile?.slug ?? link?.slug ?? null,
+      profileId: profile?.id ?? null,
+      pending,
+      canRequest: !working && !pending,
+      kind: profile ? 'activar' : 'nuevo',
+    };
+  });
+}

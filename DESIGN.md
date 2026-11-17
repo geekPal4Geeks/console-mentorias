@@ -15,7 +15,7 @@ Claro y oscuro, con selector manual (no solo `prefers-color-scheme`). Mismos com
 | `--border` | #e3e8f0 | #232c42 |
 | `--foreground` | #0b1020 | #f2f5fa |
 | `--muted-foreground` | #6b7385 | #98a2b8 |
-| `--primary` (acción, título, activo) | #4a7dff | #5a88ff |
+| `--primary` (acción, título, activo) | #2f5fe0 (antes #4a7dff, cambiado por contraste) | #5a88ff |
 | `--primary-soft` (fondo de activo) | #e8efff | #1b2a52 |
 | `--accent` (amarillo de marca) | #f2bf3a | #f2bf3a |
 | `--danger` / `--danger-soft` | #d9534f / #fbe9e8 | #e2685f / #3a1d22 |

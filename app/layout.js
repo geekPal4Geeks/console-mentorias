@@ -5,7 +5,7 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata = {
-  title: 'Mentorías 4Geeks',
+  title: 'Panel de seguimiento 4Geeks',
   description: 'Reservas y seguimiento de mentorías de 4Geeks',
 };
 

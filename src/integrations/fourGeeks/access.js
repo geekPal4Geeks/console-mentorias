@@ -4,6 +4,8 @@ export function normalizeCurrentUser(raw) {
     id: raw.id,
     email: raw.email,
     name: [raw.first_name, raw.last_name].filter(Boolean).join(' ') || raw.email,
+    firstName: raw.first_name ?? null,
+    lastName: raw.last_name ?? null,
     avatarUrl: raw.profile?.avatar_url ?? raw.github?.avatar_url ?? null,
     roles: (raw.roles ?? []).map((r) => ({ academyId: r.academy?.id, academySlug: r.academy?.slug, role: r.role })),
   };
@@ -32,6 +34,18 @@ export function rolesInAcademy(user, academyId) {
 /** Rol de mayor nivel del usuario en una academia, o `null` si no tiene ninguno ahí. */
 export function roleInAcademy(user, academyId) {
   return rolesInAcademy(user, academyId)[0] ?? null;
+}
+
+// Roles con los que se puede ver la información de alumnos y cohortes (los mismos que usaba el dashboard de mentores).
+const STUDENT_DATA_ROLES = ['teacher', 'assistant', 'academy_coordinator', 'country_manager', 'career_support', 'admin'];
+
+/**
+ * Rol de mayor nivel con el que el usuario puede ver alumnos y cohortes en alguna de las academias dadas,
+ * o null si no tiene ninguno (por ejemplo, un alumno).
+ */
+export function studentDataRole(user, academyIds) {
+  const roles = academyIds.flatMap((id) => rolesInAcademy(user, id)).filter((role) => STUDENT_DATA_ROLES.includes(role));
+  return [...new Set(roles)].sort((a, b) => rank(a) - rank(b))[0] ?? null;
 }
 
 export async function getCurrentUser({ apiUrl, token, fetchImpl = fetch }) {

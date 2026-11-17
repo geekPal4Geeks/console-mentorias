@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-export const metadata = { title: 'No encontrado · Mentorías 4Geeks' };
+export const metadata = { title: 'No encontrado · Panel de seguimiento 4Geeks' };
 
 export default function NotFound() {
   return (

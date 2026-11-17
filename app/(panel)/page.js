@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { createSupabase, createMentorshipRepository } from '../../src/integrations/supabaseRepository.js';
 import { summarizeSessions } from '../../src/domain/sessionStats.js';
+import { requireStaff } from '../../src/web/staffAccess.js';
+import { academyName } from '../../src/domain/academies.js';
+import SedeNav from '../ui/SedeNav.js';
 
 // Lee Supabase en cada visita (datos en vivo).
 export const dynamic = 'force-dynamic';
@@ -17,22 +20,25 @@ function percent(part, total) {
   return total ? `${Math.round((part / total) * 100)}%` : '0%';
 }
 
-async function loadData(days) {
+async function loadData(days, academyIds) {
   const repo = createMentorshipRepository(
     createSupabase({ url: process.env.NEXT_PUBLIC_SUPABASE_URL, secretKey: process.env.SUPABASE_SECRET_KEY }),
   );
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
   const [sessions, syncedAt] = await Promise.all([repo.listSessionsSince(since), repo.lastSyncedAt()]);
-  return { ...summarizeSessions(sessions), syncedAt };
+  // Solo las sesiones de mentores de las sedes que el usuario puede ver y eligió.
+  const visible = sessions.filter((s) => academyIds.includes(Number(s.mentor?.academy_id)));
+  return { ...summarizeSessions(visible), syncedAt };
 }
 
 export default async function SummaryPage({ searchParams }) {
   const params = await searchParams;
+  const scope = await requireStaff(params?.sede);
   const days = PERIODS.includes(Number(params?.dias)) ? Number(params.dias) : 30;
 
   let data;
   try {
-    data = await loadData(days);
+    data = await loadData(days, scope.selected);
   } catch (error) {
     return (
       <div className="notice" role="alert">
@@ -48,9 +54,9 @@ export default async function SummaryPage({ searchParams }) {
     <>
       <header className="page-header">
         <div>
-          <div className="eyebrow"><span className="num-badge">01</span>Seguimiento</div>
+          <div className="eyebrow"><span className="num-badge">02</span>Mentorías</div>
           <h1 className="page-title">Resumen.</h1>
-          <p className="page-subtitle">Sesiones de mentoría de España según quién estuvo presente, no según el estado de la plataforma.</p>
+          <p className="page-subtitle">Sesiones de mentoría de {scope.selected.map(academyName).join(' y ')} según quién estuvo presente, no según el estado de la plataforma.</p>
         </div>
         <div className="updated">Sincronizado {formatTime(syncedAt)}</div>
       </header>
@@ -58,10 +64,11 @@ export default async function SummaryPage({ searchParams }) {
       <section className="card filters" aria-label="Filtros">
         <nav className="segmented" aria-label="Periodo">
           {PERIODS.map((p) => (
-            <Link key={p} href={`/?dias=${p}`} aria-current={p === days ? 'true' : undefined}>Últimos {p} días</Link>
+            <Link key={p} href={`/?dias=${p}${scope.value ? `&sede=${scope.value}` : ''}`} aria-current={p === days ? 'true' : undefined}>Últimos {p} días</Link>
           ))}
         </nav>
-        <span className="chip chip-muted">Academia: España</span>
+        <SedeNav scope={scope} path="/" params={{ dias: String(days) }} />
+        {scope.allowed.length < 2 && <span className="chip chip-muted">Sede: {academyName(scope.allowed[0])}</span>}
       </section>
 
       <section className="kpis" aria-label="Indicadores">

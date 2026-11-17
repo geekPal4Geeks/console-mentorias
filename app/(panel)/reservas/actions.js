@@ -3,7 +3,7 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getSession } from '../../../src/session.js';
-import { isStaffRequest } from '../../../src/web/staffAccess.js';
+import { staffAcademies } from '../../../src/web/staffAccess.js';
 import { apiUrl } from '../../../src/web/currentUser.js';
 import { getCurrentUser } from '../../../src/integrations/fourGeeks/access.js';
 import { createBookingRepositoryFromEnv } from '../../../src/integrations/bookingRepository.js';
@@ -17,7 +17,8 @@ const MIN_NOTE_LENGTH = 5;
  */
 export async function correctStatus(formData) {
   const session = await getSession();
-  if (!session || !(await isStaffRequest())) redirect('/login');
+  const allowed = await staffAcademies();
+  if (!session || !allowed.length) redirect('/login');
   const user = await getCurrentUser({ apiUrl: apiUrl(), token: session.token });
   if (!user) redirect('/login');
 
@@ -28,7 +29,7 @@ export async function correctStatus(formData) {
 
   const repo = createBookingRepositoryFromEnv();
   const booking = await repo.getBooking(id);
-  if (!booking) redirect('/reservas');
+  if (!booking || !allowed.includes(Number(booking.mentor?.academy_id))) redirect('/reservas');
   if (!CORRECTABLE_STATUSES.includes(to)) redirect(`${back}?error=estado`);
   if (to === booking.status) redirect(`${back}?error=igual`);
   if (note.length < MIN_NOTE_LENGTH) redirect(`${back}?error=motivo`);

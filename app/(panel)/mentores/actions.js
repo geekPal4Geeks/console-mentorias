@@ -2,14 +2,12 @@
 
 import { redirect } from 'next/navigation';
 import { getSession } from '../../../src/session.js';
-import { isStaffRequest, staffAcademyId } from '../../../src/web/staffAccess.js';
+import { staffAcademies } from '../../../src/web/staffAccess.js';
 import { apiUrl, appUrl } from '../../../src/web/currentUser.js';
 import { bookingLink, normalizeSlug } from '../../../src/domain/booking.js';
-import { buildMentorProfilePayload, createMentorProfile, createMentorshipClient } from '../../../src/integrations/fourGeeks/mentorship.js';
-import { createStaffTokenProvider } from '../../../src/integrations/fourGeeks/auth.js';
+import { buildMentorProfilePayload, createMentorProfile } from '../../../src/integrations/fourGeeks/mentorship.js';
+import { syncAcademyMentors } from '../../../src/web/mentorSync.js';
 import { createBookingRepositoryFromEnv } from '../../../src/integrations/bookingRepository.js';
-import { createSupabase, createMentorshipRepository } from '../../../src/integrations/supabaseRepository.js';
-import { syncMentorsOnly } from '../../../src/application/syncMentorship.js';
 
 /**
  * Crea en 4Geeks una agenda (perfil de mentor) nueva para alguien que ya es mentor,
@@ -17,7 +15,8 @@ import { syncMentorsOnly } from '../../../src/application/syncMentorship.js';
  */
 export async function createAgenda(formData) {
   const session = await getSession();
-  if (!session || !(await isStaffRequest())) redirect('/login');
+  const allowed = await staffAcademies();
+  if (!session || !allowed.length) redirect('/login');
 
   const userId = Number(formData.get('userId'));
   const serviceId = Number(formData.get('serviceId'));
@@ -34,7 +33,9 @@ export async function createAgenda(formData) {
   const person = (await repo.listMentorPeople()).find((p) => p.user_id === userId);
   if (!person) fail('No encontramos a ese mentor.');
 
-  const academyId = staffAcademyId();
+  // La sede la elige el staff en el formulario, entre las suyas; si tiene una sola, es esa.
+  const wanted = Number(formData.get('academyId'));
+  const academyId = String(allowed.includes(wanted) ? wanted : allowed[0]);
   let errorMessage = null;
   try {
     await createMentorProfile({
@@ -48,16 +49,7 @@ export async function createAgenda(formData) {
     });
 
     // Trae el perfil nuevo a la base para que el mentor pueda cargar sus horarios ya mismo.
-    const env = process.env;
-    const tokenProvider = createStaffTokenProvider({
-      apiUrl: apiUrl(), email: env.FOURGEEKS_EMAIL, password: env.FOURGEEKS_PASSWORD, fixedToken: env.FOURGEEKS_STAFF_TOKEN || undefined,
-    });
-    await syncMentorsOnly({
-      client: createMentorshipClient({ apiUrl: apiUrl(), tokenProvider, academyId }),
-      repo: createMentorshipRepository(createSupabase({ url: env.NEXT_PUBLIC_SUPABASE_URL, secretKey: env.SUPABASE_SECRET_KEY })),
-      academyId,
-      now: new Date(),
-    });
+    await syncAcademyMentors(academyId);
   } catch (error) {
     errorMessage = error.message;
   }

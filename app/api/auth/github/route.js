@@ -10,7 +10,7 @@ export async function GET(request) {
   const next = safeNextPath(new URL(request.url).searchParams.get('next'));
   const store = await cookies();
   const options = { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 600 };
-  // Marca de que el login se empezó desde acá: la vuelta solo se acepta si está (evita que un link ajeno te loguee con otra cuenta).
+  // Marca de que el login se empezó desde aquí: la vuelta solo se acepta si está (evita que un link ajeno inicie sesión con otra cuenta).
   store.set('auth_flow', randomBytes(16).toString('hex'), options);
   store.set('auth_next', next, options);
   const callback = `${appUrl()}/api/auth/callback`;

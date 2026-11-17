@@ -1,0 +1,16 @@
+# Nada de secretos ni archivos pesados dentro de la imagen.
+.env
+.env.*
+!.env.example
+node_modules
+.next
+.git
+.claude
+.vscode
+.idea
+coverage
+test
+_to_delete
+*.log
+Dockerfile
+docker-compose.yml

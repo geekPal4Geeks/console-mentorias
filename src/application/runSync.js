@@ -24,11 +24,17 @@ export async function runSync({ env = process.env, now = new Date(), log = () =>
 
   const academies = [];
   for (const academyId of academyIds) {
-    const client = createMentorshipClient({ apiUrl, tokenProvider, academyId });
-    const result = await syncAcademy({
-      client, repo, academyId, now, lookbackDays: Number(env.SYNC_LOOKBACK_DAYS || 60), log,
-    });
-    academies.push({ academyId, ...result });
+    // Si una sede falla (por ejemplo, la cuenta no tiene permiso en ella), se registra y se sigue con las demás.
+    try {
+      const client = createMentorshipClient({ apiUrl, tokenProvider, academyId });
+      const result = await syncAcademy({
+        client, repo, academyId, now, lookbackDays: Number(env.SYNC_LOOKBACK_DAYS || 60), log,
+      });
+      academies.push({ academyId, ok: true, ...result });
+    } catch (error) {
+      log(`Sede ${academyId}: no se pudo sincronizar (${error.message}).`);
+      academies.push({ academyId, ok: false, error: error.message, failures: [] });
+    }
   }
 
   // Con las sesiones al día, se cierran las reservas que ya empezaron.

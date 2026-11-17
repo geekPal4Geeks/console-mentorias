@@ -110,3 +110,17 @@ test('si 4Geeks rechaza el alta, el error trae su motivo', async () => {
     /already exists/,
   );
 });
+
+test('cambiar el estado manda slug, precio y servicios actuales', async () => {
+  const { updateMentorStatus } = await import('../src/integrations/fourGeeks/mentorship.js');
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, method: options.method, body: options.body ? JSON.parse(options.body) : null });
+    if (options.method === 'GET') return { ok: true, json: async () => ({ id: 766, slug: 'ana-mt', price_per_hour: 5, services: [{ id: 137 }] }) };
+    return { ok: true, json: async () => ({ id: 766, status: 'INNACTIVE' }) };
+  };
+  await updateMentorStatus({ apiUrl: 'https://api', token: 't', academyId: 6, mentorId: 766, status: 'INNACTIVE', fetchImpl });
+  assert.equal(calls[1].url, 'https://api/mentorship/academy/mentor/766');
+  assert.equal(calls[1].method, 'PUT');
+  assert.deepEqual(calls[1].body, { status: 'INNACTIVE', slug: 'ana-mt', price_per_hour: 5, services: [137] });
+});

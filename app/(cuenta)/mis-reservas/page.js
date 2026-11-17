@@ -8,6 +8,7 @@ import { cancelMyBooking } from '../actions.js';
 import ActionsMenu from '../ActionsMenu.js';
 import { canJoinNow, CalendarOptions } from '../BookingActions.js';
 import CancelBooking from '../../ui/CancelBooking.js';
+import { STUDENT_REASONS } from '../../../src/domain/cancellationReasons.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -83,6 +84,7 @@ export default async function MyBookingsPage({ searchParams }) {
       {query?.ok && MESSAGES[query.ok] && (
         <div className="notice notice-success" role="status">
           {MESSAGES[query.ok]}
+          {query.mock && (query.ok === 'cancelada' || query.ok === 'cancelada-tarde') && <> Recuerda reservar otra fecha para tu mock interview: la necesitas para seguir con tu proceso de carreras.</>}
           {justBooked && (query.invitacion || justBooked.google_event_id) && (
             <> Te va a llegar la invitación de calendario a {justBooked.mentee_email}.</>
           )}
@@ -98,7 +100,9 @@ export default async function MyBookingsPage({ searchParams }) {
       )}
       {query?.error && (
         <div className="notice" role="alert">
-          {query.error === 'reprogramar' ? 'Esa reserva ya no se puede reprogramar.' : 'No se pudo cancelar esa reserva.'}
+          {query.error === 'reprogramar' ? 'Esa reserva ya no se puede reprogramar.'
+            : query.error === 'motivo' ? 'Para cancelar, elige el motivo. Si es "Otro motivo", cuéntanos cuál.'
+              : 'No se pudo cancelar esa reserva.'}
         </div>
       )}
 
@@ -149,6 +153,7 @@ export default async function MyBookingsPage({ searchParams }) {
                         <CancelBooking
                           bookingId={b.id}
                           action={cancelMyBooking}
+                          reasons={STUDENT_REASONS}
                           triggerLabel="Cancelar"
                           triggerClassName="link-button link-danger"
                           summary={`${b.booking_type?.name ?? 'Mentoría'} con ${b.mentor?.name ?? 'tu mentor'}, ${formatDateTime(b.starts_at, tz)}.`}

@@ -40,7 +40,7 @@ export function createMentorshipRepository(supabase) {
         const data = check(
           await supabase
             .from('mentorship_sessions')
-            .select('id, mentor_id, bc_status, occurred_at, mentor_present, mentee_present, synced_at, mentor:mentors(name, slug)')
+            .select('id, mentor_id, bc_status, occurred_at, mentor_present, mentee_present, synced_at, mentor:mentors(name, slug, academy_id)')
             .gte('occurred_at', sinceIso)
             .order('occurred_at', { ascending: false })
             .range(from, from + 999),

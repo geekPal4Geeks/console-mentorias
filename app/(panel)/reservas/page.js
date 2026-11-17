@@ -3,6 +3,8 @@ import { createBookingRepositoryFromEnv } from '../../../src/integrations/bookin
 import { STATUS_LABELS, summarizeBookings, absencesByStudent, ratesByMentor, weeklyTrend, rate } from '../../../src/domain/bookingReport.js';
 import { readBookingFilters, filtersToQuery, paginate } from '../../../src/web/bookingFilters.js';
 import { formatDateTime, displayTimezone } from '../../../src/web/currentUser.js';
+import { requireStaff } from '../../../src/web/staffAccess.js';
+import SedeNav from '../../ui/SedeNav.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,37 +24,56 @@ function RateCell({ value, tone }) {
 
 export default async function StaffBookingsPage({ searchParams }) {
   const params = await searchParams;
+  const scope = await requireStaff(params?.sede);
+  const inScope = (b) => scope.selected.includes(Number(b.mentor?.academy_id));
   const now = new Date();
   const tz = displayTimezone();
   const filters = readBookingFilters(params, now, tz);
   const repo = createBookingRepositoryFromEnv();
 
   const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-  const [bookings, mentors, last30] = await Promise.all([
+  const [allBookings, allMentors, allLast30] = await Promise.all([
     repo.listBookingsForStaff(filters),
     repo.listMentorsWithBookings(),
     repo.listBookingsForStaff({ fromIso: thirtyDaysAgo, toIso: now.toISOString() }),
   ]);
+  // Solo lo de las sedes que el usuario puede ver y eligió.
+  const bookings = allBookings.filter(inScope);
+  const last30 = allLast30.filter(inScope);
+  const mentors = allMentors.filter((m) => scope.selected.includes(Number(m.academy_id)));
   const totals = summarizeBookings(bookings);
   const due = totals.completed + bookings.filter((b) => b.status.includes('no_show')).length;
   const absentees = absencesByStudent(last30, now, 30);
   const byMentor = ratesByMentor(bookings);
   const weeks = weeklyTrend(bookings, tz);
   const list = paginate(bookings, filters.page);
-  const pageHref = (page) => `/reservas?${filtersToQuery(filters, { page })}#listado`;
+  const pageHref = (page) => `/reservas?${filtersToQuery(filters, { page, sede: scope.value })}#listado`;
 
   return (
     <>
       <header className="page-header">
         <div>
-          <div className="eyebrow"><span className="num-badge">01</span>Seguimiento</div>
+          <div className="eyebrow"><span className="num-badge">02</span>Mentorías</div>
           <h1 className="page-title">Reservas.</h1>
           <p className="page-subtitle">Todas las reservas con su resultado. Fechas y horas de España.</p>
         </div>
-        <a className="chip" href={`/reservas/csv?${filtersToQuery(filters)}`}>Descargar CSV</a>
+        <div className="header-actions">
+          <a className="btn-primary btn-inline" href={`/reservas/excel?${filtersToQuery(filters, { sede: scope.value })}`} download>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
+            Descargar Excel
+          </a>
+          <a className="btn-secondary btn-inline" href={`/reservas/csv?${filtersToQuery(filters, { sede: scope.value })}`} download title="Para importar en otro sistema">CSV</a>
+        </div>
       </header>
 
+      {scope.allowed.length > 1 && (
+        <section className="card filters" aria-label="Sede">
+          <SedeNav scope={scope} path="/reservas" params={Object.fromEntries(new URLSearchParams(filtersToQuery(filters)))} />
+        </section>
+      )}
+
       <form className="card filters" method="get" aria-label="Filtros">
+        {scope.value && <input type="hidden" name="sede" value={scope.value} />}
         <label className="field">
           <span className="field-label">Desde</span>
           <input className="field-input" type="date" name="desde" defaultValue={filters.from} />

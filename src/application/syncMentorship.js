@@ -21,6 +21,7 @@ export function toMentorRow(mentor, academyId, syncedAt) {
     name: mentor.name,
     booking_url: mentor.bookingUrl ?? null,
     active: isWorkingMentor(mentor),
+    bc_status: mentor.status ? String(mentor.status).toUpperCase() : null,
     synced_at: syncedAt,
   };
 }

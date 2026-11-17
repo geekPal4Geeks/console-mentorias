@@ -13,3 +13,6 @@ Thumbs.db
 
 # Archivos movidos para borrar a mano
 _to_delete/
+
+# Archivos de trabajo de Claude (no son parte de la app)
+Claude outputs/

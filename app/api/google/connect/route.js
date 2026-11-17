@@ -11,6 +11,8 @@ export async function GET(request) {
   const config = googleConfigFromEnv();
   if (!config) return new Response('Google Calendar no está configurado.', { status: 503 });
   if (!(await getSession())) return Response.redirect(new URL('/login?next=/mi-agenda', request.url));
+  // Con "ver como mentor" activo no se conecta nada (es solo lectura).
+  if ((await cookies()).get('ver_como')?.value) return Response.redirect(new URL('/mi-agenda?error=ver-como', request.url));
 
   // "state" evita que alguien conecte su cuenta de Google a la sesión de otro.
   const state = randomBytes(24).toString('hex');

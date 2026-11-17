@@ -1,0 +1,103 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { getSession } from '../../../../src/session.js';
+import { staffAcademies } from '../../../../src/web/staffAccess.js';
+import { apiUrl, appUrl, optionalUser } from '../../../../src/web/currentUser.js';
+import { bookingLink } from '../../../../src/domain/booking.js';
+import { cleanAbbrev } from '../../../../src/domain/mentorLinks.js';
+import { buildMentorProfilePayload, createMentorProfile, updateMentorStatus } from '../../../../src/integrations/fourGeeks/mentorship.js';
+import { createMentorRequestRepositoryFromEnv } from '../../../../src/integrations/mentorRequestRepository.js';
+import { createSlackClient } from '../../../../src/integrations/slackClient.js';
+import { syncAcademyMentors } from '../../../../src/web/mentorSync.js';
+
+const BACK = '/mentores/solicitudes';
+
+async function staffOrLogin() {
+  const session = await getSession();
+  const allowed = await staffAcademies();
+  if (!session || !allowed.length) redirect('/login');
+  const user = await optionalUser();
+  return { session, allowed, by: user?.name || user?.email || 'staff' };
+}
+
+/** Mensaje privado al mentor por Slack; si falla, no frena nada. */
+async function tellMentor(email, text) {
+  if (!process.env.SLACK_BOT_TOKEN || !email) return;
+  try {
+    const slack = createSlackClient({ token: process.env.SLACK_BOT_TOKEN });
+    const userId = await slack.lookupUserIdByEmail(email);
+    if (userId) await slack.sendDirectMessage(userId, text);
+  } catch (error) {
+    console.error('[solicitudes] no se pudo avisar al mentor:', error.message);
+  }
+}
+
+/** Aprueba: crea la agenda en 4Geeks con el enlace reservado, o activa la que ya existe. */
+export async function approveRequest(formData) {
+  const { session, allowed, by } = await staffOrLogin();
+  const repo = createMentorRequestRepositoryFromEnv();
+  const request = await repo.getRequest(String(formData.get('id')));
+  if (!request || request.status !== 'pendiente') redirect(`${BACK}?error=${encodeURIComponent('La solicitud ya no está pendiente.')}`);
+
+  const wanted = Number(formData.get('academyId') || request.academy_id);
+  const academyId = String(allowed.includes(wanted) ? wanted : allowed[0]);
+  const pricePerHour = Number(formData.get('pricePerHour'));
+  const syllabusIds = String(formData.get('syllabus') || '').split(',').map((v) => v.trim()).filter(Boolean);
+
+  let errorMessage = null;
+  try {
+    if (request.kind === 'activar') {
+      const profiles = await repo.profilesFor({ userId: request.user_id, email: request.email });
+      const profile = profiles.find((p) => (p.service_ids ?? []).includes(Number(request.service_id)));
+      if (!profile) throw new Error('No encontramos la agenda que hay que activar. Revisa el perfil en 4Geeks.');
+      await updateMentorStatus({ apiUrl: apiUrl(), token: session.token, academyId: String(profile.academy_id), mentorId: profile.id, status: 'ACTIVE' });
+      await syncAcademyMentors(profile.academy_id);
+    } else {
+      if (!Number.isFinite(pricePerHour)) throw new Error('Indica el precio por hora.');
+      await createMentorProfile({
+        apiUrl: apiUrl(),
+        token: session.token,
+        academyId,
+        payload: buildMentorProfilePayload({
+          academyId, userId: request.user_id, email: request.email, slug: request.slug,
+          bookingUrl: bookingLink(appUrl(), request.slug), serviceIds: [request.service_id], syllabusIds, pricePerHour,
+        }),
+      });
+      await syncAcademyMentors(academyId);
+    }
+    await repo.resolveRequest(request.id, { status: 'aprobada', by });
+  } catch (error) {
+    errorMessage = error.message;
+  }
+  if (errorMessage) redirect(`${BACK}?error=${encodeURIComponent(errorMessage)}`);
+
+  await tellMentor(request.email, `:white_check_mark: Tu solicitud para *${request.service_name}* fue aprobada. Carga tus horarios en ${appUrl()}/mi-agenda para empezar a recibir reservas.`);
+  redirect(`${BACK}?aprobada=1`);
+}
+
+export async function rejectRequest(formData) {
+  const { by } = await staffOrLogin();
+  const repo = createMentorRequestRepositoryFromEnv();
+  const request = await repo.getRequest(String(formData.get('id')));
+  const note = String(formData.get('note') || '').trim().slice(0, 500) || null;
+  if (!request || !(await repo.resolveRequest(request.id, { status: 'rechazada', by, note }))) {
+    redirect(`${BACK}?error=${encodeURIComponent('La solicitud ya no está pendiente.')}`);
+  }
+  await tellMentor(request.email, `Tu solicitud para *${request.service_name}* no fue aprobada por ahora.${note ? `\nComentario: ${note}` : ''}\nSi tienes dudas, escríbele a tu Program Manager.`);
+  redirect(`${BACK}?rechazada=1`);
+}
+
+/** Guarda la abreviatura de un servicio. Solo afecta a los enlaces que se reserven desde ahora. */
+export async function saveAbbrev(formData) {
+  await staffOrLogin();
+  const serviceId = Number(formData.get('serviceId'));
+  const abbrev = cleanAbbrev(formData.get('abbrev'));
+  if (!serviceId || !abbrev) redirect(`${BACK}?error=${encodeURIComponent('La abreviatura solo puede tener letras y números.')}`);
+  try {
+    await createMentorRequestRepositoryFromEnv().saveAbbrev(serviceId, abbrev);
+  } catch {
+    redirect(`${BACK}?error=${encodeURIComponent(`La abreviatura "${abbrev}" ya la usa otro servicio.`)}`);
+  }
+  redirect(`${BACK}?abreviatura=1#abreviaturas`);
+}

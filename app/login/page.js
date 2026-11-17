@@ -6,10 +6,10 @@ const ERRORS = {
   faltan: 'Escribe tu email y tu contraseña.',
   credenciales: 'Email o contraseña incorrectos. Usa los mismos datos con los que entras a 4Geeks. Si entras a 4Geeks con GitHub, usa el botón "Entrar con GitHub".',
   github: 'No se pudo entrar con GitHub. Vuelve a intentarlo o entra con tu email y contraseña.',
-  'sin-acceso': 'Tu cuenta no tiene acceso al panel de seguimiento. Si eres del equipo, pide acceso a mentorías de la academia.',
+  'sin-acceso': 'Tu cuenta no tiene acceso al panel de seguimiento. Si eres del equipo, pide acceso a tu Program Manager.',
 };
 
-export const metadata = { title: 'Entrar · Mentorías 4Geeks' };
+export const metadata = { title: 'Entrar · Panel de seguimiento 4Geeks' };
 
 export default async function LoginPage({ searchParams }) {
   const params = await searchParams;
@@ -26,9 +26,9 @@ export default async function LoginPage({ searchParams }) {
         <div className="login-body">
           <div className="login-top">
             <span className="brand-logo">4Geeks</span>
-            <span className="product-badge">Mentorías</span>
+            <span className="product-badge">Seguimiento</span>
           </div>
-          <h1 id="login-title" className="login-title">Mentorías</h1>
+          <h1 id="login-title" className="login-title">Panel de seguimiento</h1>
           <p className="login-subtitle">Entra con tu cuenta de 4Geeks</p>
 
           {error && <p className="login-error" role="alert">{error}</p>}

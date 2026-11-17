@@ -32,12 +32,13 @@ export function readBookingFilters(params = {}, now = new Date(), timeZone = 'UT
   };
 }
 
-export function filtersToQuery(f, { page } = {}) {
+export function filtersToQuery(f, { page, sede } = {}) {
   const q = new URLSearchParams({ desde: f.from, hasta: f.to });
   if (f.mentorId) q.set('mentor', String(f.mentorId));
   if (f.status) q.set('estado', f.status);
   if (f.student) q.set('alumno', f.student);
   if (page && page > 1) q.set('pagina', String(page));
+  if (sede) q.set('sede', String(sede));
   return q.toString();
 }
 

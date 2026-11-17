@@ -24,6 +24,10 @@ export function createSlackClient({ token, fetchImpl = fetch }) {
       if (data.error === 'users_not_found') return null;
       throw new Error(`[slack.users.lookupByEmail] ${data.error || response.status}`);
     },
+    /** Mensaje a un canal donde ya está el bot. */
+    async postToChannel(channel, text) {
+      return call('chat.postMessage', { channel, text, unfurl_links: false, unfurl_media: false });
+    },
     /** Mensaje privado: con el id del usuario como canal, Slack lo manda por el chat con el bot. */
     /** `blocks` (opcional): bloques de Slack, por ejemplo con botones; `text` queda como texto de la notificación. */
     async sendDirectMessage(userId, text, blocks) {

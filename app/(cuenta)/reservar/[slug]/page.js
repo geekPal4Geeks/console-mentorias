@@ -98,7 +98,7 @@ export default async function BookingPage({ params, searchParams }) {
     <>
       {isOwnAgenda && (
         <div className="notice notice-info" role="status">
-          Vista previa: así ven tu agenda los alumnos (cada uno en su zona horaria). Los horarios no se pueden tocar desde acá.{' '}
+          Vista previa: así ven tu agenda los alumnos (cada uno en su zona horaria). Desde aquí no se pueden modificar los horarios.{' '}
           <Link className="link" href="/mi-agenda">Volver a Mi agenda</Link>
         </div>
       )}

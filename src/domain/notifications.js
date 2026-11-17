@@ -43,11 +43,12 @@ export function bookingCreatedMessages({
  * - Cancela el alumno → mensaje al mentor (con su hora).
  * - Cancela el mentor → mensaje al alumno (con su hora y el link para reservar otro horario).
  */
-export function bookingCancelledMessage({ cancelledBy, typeName, mentorName, menteeName, startsAt, timezone, late = false, rebookUrl, agendaUrl }) {
+export function bookingCancelledMessage({ cancelledBy, typeName, mentorName, menteeName, startsAt, timezone, late = false, reason = null, rebookUrl, agendaUrl }) {
   if (cancelledBy === 'student') {
     return [
       `:x: *${menteeName} canceló su mentoría de ${typeName}.*`,
       `*Era:* ${when(startsAt, timezone)} (hora de ${zoneName(timezone)})`,
+      reason ? `*Motivo:* ${reason}` : null,
       late ? 'La canceló con poca anticipación (queda registrada como cancelación tarde).' : null,
       `Ese horario vuelve a estar libre en <${agendaUrl}|tu agenda>.`,
     ].filter(Boolean).join('\n');
@@ -55,8 +56,9 @@ export function bookingCancelledMessage({ cancelledBy, typeName, mentorName, men
   return [
     `:x: *${mentorName} canceló tu mentoría de ${typeName}.*`,
     `*Era:* ${when(startsAt, timezone)} (hora de ${zoneName(timezone)})`,
+    reason ? `*Motivo:* ${reason}` : null,
     `Puedes reservar otro horario aquí: <${rebookUrl}|Reservar de nuevo>`,
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 function clock(iso, timeZone) {

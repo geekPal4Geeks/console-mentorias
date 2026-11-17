@@ -5,10 +5,11 @@ import { cancellationDeadline } from '../../../src/domain/booking.js';
 import { meetUrlForBooking, noticeConfig } from '../../../src/application/bookingNotices.js';
 import { STATUS_LABELS } from '../../../src/domain/bookingReport.js';
 import { cancelWithToken } from '../actions.js';
+import { STUDENT_REASONS, REASON_DETAIL_MAX } from '../../../src/domain/cancellationReasons.js';
 import SubmitButton from '../../ui/SubmitButton.js';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Recordatorio · Mentorías 4Geeks', robots: { index: false } };
+export const metadata = { title: 'Recordatorio · Panel de seguimiento 4Geeks', robots: { index: false } };
 
 function when(iso, timeZone) {
   return new Intl.DateTimeFormat('es-ES', { timeZone, weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
@@ -62,7 +63,7 @@ export default async function ReminderPage({ params, searchParams }) {
   const isOpen = booking.status === 'booked' || booking.status === 'confirmed';
   const notStarted = new Date(booking.starts_at).getTime() > Date.now();
 
-  // La reserva ya se canceló o se cerró (acá o en otro lado).
+  // La reserva ya se canceló o se cerró (aquí o en otro lugar).
   if (!isOpen) {
     const cancelledHere = query?.ok === 'cancelada' || query?.ok === 'cancelada-tarde';
     return (
@@ -100,7 +101,8 @@ export default async function ReminderPage({ params, searchParams }) {
   return (
     <Shell badge="?" title="¿Cancelar esta mentoría?">
       {summary}
-      {query?.error && <p className="notice" role="alert">No se pudo cancelar: la mentoría ya empezó o ya estaba cancelada.</p>}
+      {query?.error === 'motivo' && <p className="notice" role="alert">Elige el motivo de la cancelación. Si es "Otro motivo", cuéntanos cuál.</p>}
+      {query?.error && query.error !== 'motivo' && <p className="notice" role="alert">No se pudo cancelar: la mentoría ya empezó o ya estaba cancelada.</p>}
       {!notStarted && <p className="notice" role="alert">La mentoría ya empezó: no se puede cancelar.</p>}
       {notStarted && !isMentor && deadline.late && (
         <p className="notice" role="alert">Faltan menos de {deadline.hours} h para que empiece: va a quedar registrada como <strong>cancelación tarde</strong>.</p>
@@ -111,15 +113,30 @@ export default async function ReminderPage({ params, searchParams }) {
       {notStarted && isMentor && (
         <p className="page-subtitle">Queda registrada como cancelada por el mentor y le avisamos al alumno para que elija otro horario.</p>
       )}
-      <div className="error-actions">
-        {notStarted && (
-          <form action={cancelWithToken}>
-            <input type="hidden" name="token" value={token} />
+      {notStarted ? (
+        <form action={cancelWithToken} className="stack reason-form">
+          <input type="hidden" name="token" value={token} />
+          {!isMentor && (
+            <label className="field">
+              <span className="field-label">¿Por qué la cancelas?</span>
+              <select className="field-input" name="reason" required defaultValue="">
+                <option value="" disabled>Elige un motivo</option>
+                {STUDENT_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </select>
+            </label>
+          )}
+          <label className="field">
+            <span className="field-label">{isMentor ? 'Motivo (opcional, se lo contamos al alumno)' : 'Algo más que quieras contar (opcional)'}</span>
+            <textarea className="field-input" name="reasonDetail" rows={2} maxLength={REASON_DETAIL_MAX} />
+          </label>
+          <div className="error-actions">
             <SubmitButton className="btn-danger" pendingLabel="Cancelando…">Sí, cancelar</SubmitButton>
-          </form>
-        )}
-        <Link className="btn-secondary" href={home}>No, mantenerla</Link>
-      </div>
+            <Link className="btn-secondary" href={home}>No, mantenerla</Link>
+          </div>
+        </form>
+      ) : (
+        <div className="error-actions"><Link className="btn-secondary" href={home}>Volver</Link></div>
+      )}
     </Shell>
   );
 }

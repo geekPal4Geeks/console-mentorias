@@ -1,5 +1,6 @@
 'use server';
 
+import { refuseWhileViewingAs } from '../../src/web/viewAs.js';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
@@ -8,6 +9,8 @@ import { viewerTimezone, isValidTimezone } from '../../src/web/timezone.js';
 import { meetingUrl } from '../../src/domain/calendarLinks.js';
 import { notifyBookingCreated } from '../../src/application/bookingNotices.js';
 import { cancelOpenBooking, afterCancellation } from '../../src/application/cancelBooking.js';
+import { validateCancellationReason } from '../../src/domain/cancellationReasons.js';
+import { isMockType } from '../../src/domain/feedback.js';
 import { createMentorGoogleFromEnv, googleConfigFromEnv } from '../../src/application/mentorGoogle.js';
 import { buildBookingEvent, createGoogleClient } from '../../src/integrations/google/googleCalendar.js';
 import { decryptToken } from '../../src/integrations/google/tokenCrypto.js';
@@ -140,15 +143,18 @@ export async function cancelMyBooking(formData) {
   if (!booking || booking.mentee_id !== user.id || !canStudentCancel(booking, now)) {
     redirect('/mis-reservas?error=cancelar');
   }
-  const status = await cancelOpenBooking({ repo, booking, by: 'student', now });
+  const reason = validateCancellationReason({ by: 'student', code: formData.get('reason'), detail: formData.get('reasonDetail') });
+  if (!reason.ok) redirect('/mis-reservas?error=motivo');
+  const status = await cancelOpenBooking({ repo, booking, by: 'student', now, motive: reason.motive });
   if (!status) redirect('/mis-reservas?error=cancelar');
-  after(() => afterCancellation({ repo, booking, by: 'student', status }));
+  after(() => afterCancellation({ repo, booking, by: 'student', status, motive: reason.motive }));
   revalidatePath('/mis-reservas');
-  redirect(`/mis-reservas?ok=${status === 'cancelled_by_student_late' ? 'cancelada-tarde' : 'cancelada'}`);
+  redirect(`/mis-reservas?ok=${status === 'cancelled_by_student_late' ? 'cancelada-tarde' : 'cancelada'}${isMockType(booking.booking_type) ? '&mock=1' : ''}`);
 }
 
 /** El mentor cancela una reserva de su agenda. */
 export async function cancelAsMentor(formData) {
+  await refuseWhileViewingAs('/mi-agenda');
   const { user } = await requireUser('/mi-agenda');
   const repo = createBookingRepositoryFromEnv();
   const mentorIds = (await repo.listMentorsForUser(user)).map((m) => m.id);
@@ -157,14 +163,16 @@ export async function cancelAsMentor(formData) {
   if (!booking || !mentorIds.includes(booking.mentor_id) || !canStudentCancel(booking, now)) {
     redirect('/mi-agenda?error=cancelar');
   }
-  const status = await cancelOpenBooking({ repo, booking, by: 'mentor', now });
+  const { motive } = validateCancellationReason({ by: 'mentor', detail: formData.get('reasonDetail') });
+  const status = await cancelOpenBooking({ repo, booking, by: 'mentor', now, motive });
   if (!status) redirect('/mi-agenda?error=cancelar');
-  after(() => afterCancellation({ repo, booking, by: 'mentor', status }));
+  after(() => afterCancellation({ repo, booking, by: 'mentor', status, motive }));
   redirect('/mi-agenda?ok=cancelada');
 }
 
 /** El mentor guarda su zona horaria. Es de la persona: vale para todos sus perfiles de mentor. */
 export async function saveTimezone(formData) {
+  await refuseWhileViewingAs('/mi-agenda');
   const { user } = await requireUser('/mi-agenda');
   const repo = createBookingRepositoryFromEnv();
   const mentorIds = (await repo.listMentorsForUser(user)).map((m) => m.id);
@@ -177,6 +185,7 @@ export async function saveTimezone(formData) {
 
 /** El mentor guarda la disponibilidad de un tipo de mentoría (uno o varios bloques por día). */
 export async function saveAvailability(formData) {
+  await refuseWhileViewingAs('/mi-agenda');
   const { user } = await requireUser('/mi-agenda');
   const repo = createBookingRepositoryFromEnv();
   const mentorIds = (await repo.listMentorsForUser(user)).map((m) => m.id);
@@ -227,6 +236,7 @@ function readBlockRange(formData) {
 
 /** El mentor bloquea un día, un rango de días o unas horas de esos días (vacaciones, un turno médico). */
 export async function blockDates(formData) {
+  await refuseWhileViewingAs('/mi-agenda');
   const { user } = await requireUser('/mi-agenda');
   const repo = createBookingRepositoryFromEnv();
   const mentors = await repo.listMentorsForUser(user);
@@ -257,6 +267,7 @@ export async function blockDates(formData) {
 
 /** El mentor cancela de una vez las reservas que quedaron dentro de un bloqueo, y se avisa a cada alumno. */
 export async function cancelBlockedBookings(formData) {
+  await refuseWhileViewingAs('/mi-agenda');
   const { user } = await requireUser('/mi-agenda');
   const repo = createBookingRepositoryFromEnv();
   const mentors = await repo.listMentorsForUser(user);
@@ -282,6 +293,7 @@ export async function cancelBlockedBookings(formData) {
 }
 
 export async function unblockDate(formData) {
+  await refuseWhileViewingAs('/mi-agenda');
   const { user } = await requireUser('/mi-agenda');
   await createBookingRepositoryFromEnv().removeBlockedDate(Number(formData.get('id')), user.id);
   redirect('/mi-agenda?ok=desbloqueado#bloqueos');
@@ -289,6 +301,7 @@ export async function unblockDate(formData) {
 
 /** El mentor desconecta su Google Calendar: se revoca el permiso y se borra lo guardado. */
 export async function disconnectGoogle() {
+  await refuseWhileViewingAs('/mi-agenda');
   const { user } = await requireUser('/mi-agenda');
   const repo = createBookingRepositoryFromEnv();
   const connection = await repo.getGoogleConnection(user.id);

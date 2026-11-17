@@ -25,7 +25,7 @@ export function createBookingRepository(supabase) {
         await supabase.from('mentors').select('*').or(filters.join(',')).order('slug'),
         'listMentorsForUser',
       );
-      // En ilike, "_" y "%" son comodines: se confirma acá que el email coincide exacto.
+      // En ilike, "_" y "%" son comodines: se confirma aquí que el email coincide exacto.
       const wanted = String(email || '').toLowerCase();
       return rows.filter((m) => m.user_id === Number(id) || (wanted && String(m.email || '').toLowerCase() === wanted));
     },
@@ -48,6 +48,35 @@ export function createBookingRepository(supabase) {
         await supabase.from('booking_types').select('*').in('mentor_id', ids).order('name'),
         'listBookingTypes',
       );
+    },
+    /** Sesiones de 4Geeks de esos perfiles de mentor en un rango (para la liquidación). */
+    async listSessionsForMentorsBetween(mentorIds, fromIso, toIso) {
+      const rows = [];
+      for (let from = 0; ; from += 1000) {
+        const data = check(
+          await supabase.from('mentorship_sessions')
+            .select('id, mentor_id, service_id, mentee_id, bc_status, started_at, ended_at, mentor_joined_at, mentor_left_at, mentee_left_at, occurred_at, mentor_present, mentee_present, booking_id')
+            .in('mentor_id', mentorIds).gte('occurred_at', fromIso).lt('occurred_at', toIso)
+            .order('occurred_at', { ascending: false }).range(from, from + 999),
+          'listSessionsForMentorsBetween',
+        );
+        rows.push(...data);
+        if (data.length < 1000) return rows;
+      }
+    },
+    /** Reservas de esos perfiles de mentor que empezaban en un rango, con su tipo (para la liquidación). */
+    async listBookingsForMentorsBetween(mentorIds, fromIso, toIso) {
+      return check(
+        await supabase.from('bookings')
+          .select('id, mentor_id, status, starts_at, cancelled_at, mentee_id, mentee_name, mentee_email, booking_type:booking_types(name, service_slug)')
+          .in('mentor_id', mentorIds).gte('starts_at', fromIso).lt('starts_at', toIso)
+          .order('starts_at', { ascending: false }).limit(5000),
+        'listBookingsForMentorsBetween',
+      );
+    },
+    /** Todos los perfiles de mentor, con lo justo para la liquidación (una persona puede tener varios). */
+    async listMentorsBasic() {
+      return check(await supabase.from('mentors').select('id, name, email, user_id, slug, academy_id').order('name'), 'listMentorsBasic');
     },
     async getBookingType(id) {
       const data = check(await supabase.from('booking_types').select('*').eq('id', id).limit(1), 'getBookingType');
@@ -136,7 +165,7 @@ export function createBookingRepository(supabase) {
       return check(
         await supabase
           .from('bookings')
-          .select('*, mentor:mentors(slug, name, email, timezone, user_id), booking_type:booking_types(name, service_slug)')
+          .select('*, mentor:mentors(slug, name, email, timezone, user_id, academy_id), booking_type:booking_types(name, service_slug)')
           .in('mentor_id', mentorIds)
           .in('status', ['booked', 'confirmed'])
           .gte('starts_at', fromIso)
@@ -148,7 +177,7 @@ export function createBookingRepository(supabase) {
       return check(
         await supabase
           .from('bookings')
-          .select('*, booking_type:booking_types(name)')
+          .select('*, booking_type:booking_types(name, service_slug)')
           .in('mentor_id', mentorIds)
           .lt('starts_at', nowIso)
           .order('starts_at', { ascending: false })
@@ -178,7 +207,7 @@ export function createBookingRepository(supabase) {
     /** Mentores con su link de 4Geeks y si ya configuraron horarios. */
     async listMentorsOverview() {
       const [mentors, types, rules] = await Promise.all([
-        check(await supabase.from('mentors').select('id, name, slug, email, booking_url, active').eq('active', true).order('name'), 'listMentorsOverview'),
+        check(await supabase.from('mentors').select('id, user_id, name, slug, email, booking_url, active, academy_id').eq('active', true).order('name'), 'listMentorsOverview'),
         check(await supabase.from('booking_types').select('id, mentor_id, active'), 'listMentorsOverview.types'),
         check(await supabase.from('availability_rules').select('booking_type_id'), 'listMentorsOverview.rules'),
       ]);
@@ -235,7 +264,7 @@ export function createBookingRepository(supabase) {
     },
     async getBooking(id) {
       const data = check(
-        await supabase.from('bookings').select('*, mentor:mentors(slug, name, email, timezone, user_id), booking_type:booking_types(name, service_slug, late_cancellation_hours, duration_minutes)').eq('id', id).limit(1),
+        await supabase.from('bookings').select('*, mentor:mentors(slug, name, email, timezone, user_id, academy_id), booking_type:booking_types(name, service_slug, late_cancellation_hours, duration_minutes)').eq('id', id).limit(1),
         'getBooking',
       );
       return data[0] ?? null;
@@ -293,7 +322,7 @@ export function createBookingRepository(supabase) {
     },
     async listMentorsWithBookings() {
       return check(
-        await supabase.from('mentors').select('id, name, slug').order('name'),
+        await supabase.from('mentors').select('id, name, slug, academy_id').order('name'),
         'listMentorsWithBookings',
       );
     },
@@ -375,7 +404,7 @@ export function createBookingRepository(supabase) {
       return check(
         await supabase
           .from('bookings')
-          .select('*, mentor:mentors(slug, name, email, timezone, user_id), booking_type:booking_types(name, service_slug, late_cancellation_hours, duration_minutes)')
+          .select('*, mentor:mentors(slug, name, email, timezone, user_id, academy_id), booking_type:booking_types(name, service_slug, late_cancellation_hours, duration_minutes)')
           .in('status', ['booked', 'confirmed'])
           .is('reminder_sent_at', null)
           .gt('starts_at', fromIso)

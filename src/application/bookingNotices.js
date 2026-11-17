@@ -40,7 +40,7 @@ export function createSlackSenderFromEnv(env = process.env, log = (message) => c
 }
 
 /** Avisa a la otra persona que se canceló la mentoría. `booking` trae su mentor y su tipo. */
-export async function notifyCancellation({ repo, booking, cancelledBy, late = false, send = createSlackSenderFromEnv(), config = noticeConfig() }) {
+export async function notifyCancellation({ repo, booking, cancelledBy, late = false, reason = null, send = createSlackSenderFromEnv(), config = noticeConfig() }) {
   if (!send) return;
   try {
     const common = {
@@ -50,6 +50,7 @@ export async function notifyCancellation({ repo, booking, cancelledBy, late = fa
       menteeName: booking.mentee_name || booking.mentee_email,
       startsAt: booking.starts_at,
       late,
+      reason,
     };
     const recipient = cancelledBy === 'student'
       ? {

@@ -5,6 +5,10 @@ import { STATUS_LABELS, CORRECTABLE_STATUSES } from '../../../../src/domain/book
 import { formatDateTime, displayTimezone } from '../../../../src/web/currentUser.js';
 import { correctStatus } from '../actions.js';
 import SubmitButton from '../../../ui/SubmitButton.js';
+import { createStudentRepositoryFromEnv } from '../../../../src/integrations/studentRepository.js';
+import { mockResultLabel } from '../../../../src/domain/feedback.js';
+import { reasonText } from '../../../../src/domain/cancellationReasons.js';
+import { requireStaff } from '../../../../src/web/staffAccess.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,10 +26,14 @@ const WHO = { student: 'el alumno', mentor: 'el mentor' };
 function describeEvent(event) {
   const d = event.detail ?? {};
   switch (event.event_type) {
+    case 'careers_notified':
+      return `Aviso a carreras por la mock cancelada${d.results?.length ? ` — ${d.results.map((r) => `${r.step} (${r.status})`).join(', ')}` : ''}.`;
+    case 'feedback_saved':
+      return `Feedback cargado por ${d.by ?? 'el mentor'}${d.results?.length ? `. Copias: ${d.results.map((r) => `${r.step} (${r.status})`).join(', ')}` : ''}.`;
     case 'created':
       return d.rescheduled_from ? 'Reserva creada al reprogramar otra.' : 'Reserva creada por el alumno.';
     case 'cancelled':
-      return `Cancelada por ${WHO[d.by] ?? d.by ?? 'alguien'}: ${STATUS_LABELS[d.status] ?? d.status ?? ''}${d.reason === 'blocked_dates' ? ' (el mentor bloqueó ese tiempo)' : ''}${d.via === 'reminder' ? ' (desde el recordatorio de Slack)' : ''}.`;
+      return `Cancelada por ${WHO[d.by] ?? d.by ?? 'alguien'}: ${STATUS_LABELS[d.status] ?? d.status ?? ''}${d.reason === 'blocked_dates' ? ' (el mentor bloqueó ese tiempo)' : ''}${d.via === 'reminder' ? ' (desde el recordatorio de Slack)' : ''}.${reasonText({ code: d.motive, detail: d.motive_detail }) ? ` Motivo: ${reasonText({ code: d.motive, detail: d.motive_detail })}.` : ''}`;
     case 'rescheduled':
       return 'Reprogramada: el alumno eligió otro horario.';
     case 'closed':
@@ -53,14 +61,20 @@ function yesNo(value) {
 
 // Detalle de una reserva para staff: datos, historial completo y corrección del estado.
 export default async function BookingDetailPage({ params, searchParams }) {
+  const scope = await requireStaff();
   const { id } = await params;
   const query = await searchParams;
   if (!UUID.test(id)) notFound();
 
   const repo = createBookingRepositoryFromEnv();
   const booking = await repo.getBooking(id);
-  if (!booking) notFound();
-  const [events, sessions] = await Promise.all([repo.listBookingEvents(id), repo.listSessionsForBooking(id)]);
+  // Una reserva de una sede donde el usuario no es staff no existe para él.
+  if (!booking || !scope.allowed.includes(Number(booking.mentor?.academy_id))) notFound();
+  const [events, sessions, feedback] = await Promise.all([
+    repo.listBookingEvents(id),
+    repo.listSessionsForBooking(id),
+    createStudentRepositoryFromEnv().listFeedbackForBookings([id]).then((rows) => rows[0] ?? null),
+  ]);
   const tz = displayTimezone();
   const isOpen = booking.status === 'booked' || booking.status === 'confirmed';
 
@@ -68,7 +82,7 @@ export default async function BookingDetailPage({ params, searchParams }) {
     <>
       <header className="page-header">
         <div>
-          <div className="eyebrow"><span className="num-badge">01</span>Seguimiento</div>
+          <div className="eyebrow"><span className="num-badge">02</span>Mentorías</div>
           <h1 className="page-title">Reserva.</h1>
           <p className="page-subtitle">
             {booking.booking_type?.name} · {booking.mentee_name || booking.mentee_email} con {booking.mentor?.name || booking.mentor?.slug}. Horas de España.
@@ -103,6 +117,24 @@ export default async function BookingDetailPage({ params, searchParams }) {
           )}
         </dl>
         {booking.topic && <p><span className="text-muted">Tema:</span> {booking.topic}</p>}
+      </section>
+
+      <section className="card" aria-labelledby="feedback">
+        <h2 className="card-title" id="feedback">Feedback del mentor</h2>
+        {feedback ? (
+          <>
+            {feedback.kind === 'mock_result' && (
+              <p><span className={`status-badge ${feedback.result === 'approved' ? 'status-ok' : 'status-neutral'}`}>{mockResultLabel(feedback.result)}</span></p>
+            )}
+            <p className="note-body">{feedback.body}</p>
+            <p className="text-muted small">
+              {feedback.author_name ? `${feedback.author_name} · ` : ''}{formatDateTime(feedback.created_at, tz)}
+              {feedback.student_id && <> · <Link className="link" href={`/alumnos/${feedback.student_id}`}>Ver ficha del alumno</Link></>}
+            </p>
+          </>
+        ) : (
+          <p className="text-muted">El mentor todavía no cargó feedback de esta mentoría.</p>
+        )}
       </section>
 
       <section className="card" aria-labelledby="historial">

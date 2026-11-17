@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { requireUser, mentorProfilesFor, formatDateTime, meetingTemplate, publicMentorTemplate } from '../../../src/web/currentUser.js';
+import { requireViewer } from '../../../src/web/viewAs.js';
+import ReadOnlyIf from '../../ui/ReadOnlyIf.js';
 import { meetingUrl, calendarLinks } from '../../../src/domain/calendarLinks.js';
 import { scheduleSummary } from '../../../src/domain/booking.js';
 import { STATUS_LABELS } from '../../../src/domain/bookingReport.js';
@@ -11,6 +13,8 @@ import SubmitButton from '../../ui/SubmitButton.js';
 import { googleConfigFromEnv } from '../../../src/application/mentorGoogle.js';
 import BookingActions from '../BookingActions.js';
 import { localDate } from '../../../src/domain/availability.js';
+import { createStudentRepositoryFromEnv } from '../../../src/integrations/studentRepository.js';
+import { canGiveFeedback, pendingFeedback } from '../../../src/domain/feedback.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +37,7 @@ const GOOGLE_MESSAGES = {
 };
 
 const ERRORS = {
+  'ver-como': 'Estás viendo como otro mentor: no se puede guardar ni cambiar nada.',
   horario: 'Revisa los horarios: cada bloque necesita inicio y fin, y el fin tiene que ser después del inicio.',
   bloques: 'Hay bloques del mismo día que se pisan. Corrígelos y vuelve a guardar.',
   zona: 'Elige una zona horaria de la lista.',
@@ -43,7 +48,7 @@ const ERRORS = {
 
 export default async function MyAgendaPage({ searchParams }) {
   const query = await searchParams;
-  const { user } = await requireUser('/mi-agenda');
+  const { user, viewingAs } = await requireViewer('/mi-agenda');
   const repo = createBookingRepositoryFromEnv();
   const mentors = await mentorProfilesFor(user);
 
@@ -70,15 +75,22 @@ export default async function MyAgendaPage({ searchParams }) {
     repo.listBlockedDates(user.id, today),
     repo.getGoogleConnection(user.id),
   ]);
+  // Feedback ya cargado: para marcar en el historial cuáles faltan. Las que están por empezar o en curso también cuentan.
+  const now = new Date();
+  const feedbackIds = new Set(
+    (await createStudentRepositoryFromEnv().listFeedbackForBookings([...past, ...upcoming].map((b) => b.id))).map((f) => f.booking_id),
+  );
+  const pending = pendingFeedback(past, [...feedbackIds], now);
   const googleEnabled = Boolean(googleConfigFromEnv());
   const rules = await repo.listRules(types.map((t) => t.id));
   const editingTypeId = query?.error ? Number(query?.tipo) : null;
 
   return (
+    <ReadOnlyIf on={viewingAs}>
     <>
       <header className="page-header">
         <div>
-          <div className="eyebrow"><span className="num-badge">02</span>Mi agenda</div>
+          <div className="eyebrow"><span className="num-badge">03</span>Como mentor</div>
           <h1 className="page-title">Mi agenda.</h1>
           <p className="page-subtitle">Tus mentorías y cuándo pueden reservarte. Horas en tu zona: {timezone.replaceAll('_', ' ')}.</p>
         </div>
@@ -121,7 +133,7 @@ export default async function MyAgendaPage({ searchParams }) {
       {query?.afectadas && (
         <div className="notice notice-row" role="alert">
           <span>
-            Ojo: ya tenías {query.afectadas} {Number(query.afectadas) === 1 ? 'reserva' : 'reservas'} en ese tiempo. No se cancelan solas.
+            Atención: ya tenías {query.afectadas} {Number(query.afectadas) === 1 ? 'reserva' : 'reservas'} en ese tiempo. No se cancelan solas.
           </span>
           <form action={cancelBlockedBookings}>
             <input type="hidden" name="from" value={query.desde ?? ''} />
@@ -141,6 +153,13 @@ export default async function MyAgendaPage({ searchParams }) {
           Todavía no guardaste tu zona horaria. Revisa la que detectamos abajo y guárdala antes de cargar tus horarios.
         </div>
       )}
+      {pending.length > 0 && (
+        <div className="notice notice-info notice-row" role="status">
+          <span>{pending.length === 1 ? 'Tienes 1 mentoría sin feedback.' : `Tienes ${pending.length} mentorías sin feedback.`}</span>
+          <Link className="link" href={`/mi-agenda/feedback/${pending[0].id}`}>Cargar {pending.length === 1 ? 'el feedback' : 'el más reciente'}</Link>
+        </div>
+      )}
+
       <section className="card" aria-labelledby="zona-titulo">
         <h2 className="card-title" id="zona-titulo">Zona horaria</h2>
         <p className="card-subtitle">Tus horarios se cargan y se muestran en esta zona. Vale para todos tus tipos de mentoría; cada alumno ve los turnos en la suya.</p>
@@ -191,6 +210,7 @@ export default async function MyAgendaPage({ searchParams }) {
                           cancel={{
                             summary: `${b.booking_type?.name ?? 'Mentoría'} con ${b.mentee_name || b.mentee_email}, ${formatDateTime(b.starts_at, timezone)}.`,
                             note: 'Queda registrada como cancelada por el mentor y le avisamos al alumno para que elija otro horario.',
+                            detailLabel: 'Motivo (opcional, se lo contamos al alumno)',
                           }}
                           now={new Date()}
                         />
@@ -323,18 +343,18 @@ export default async function MyAgendaPage({ searchParams }) {
         )}
       </section>
 
-      <details className="card collapsible">
+      <details className="card collapsible" id="historial" open={pending.length > 0}>
         <summary className="collapsible-summary">
           <h2 className="card-title">Historial</h2>
           <span className="count-badge">{past.length}</span>
         </summary>
-        <p className="card-subtitle">Tus últimas 50 mentorías reservadas y cómo terminaron.</p>
+        <p className="card-subtitle">Tus últimas 50 mentorías reservadas y cómo terminaron. Carga el feedback de cada una: queda en la ficha del alumno.</p>
         {past.length === 0 ? (
           <p className="text-muted">Todavía no hay mentorías pasadas.</p>
         ) : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th scope="col">Cuándo</th><th scope="col">Alumno</th><th scope="col">Tipo</th><th scope="col">Tema</th><th scope="col">Resultado</th></tr></thead>
+              <thead><tr><th scope="col">Cuándo</th><th scope="col">Alumno</th><th scope="col">Tipo</th><th scope="col">Tema</th><th scope="col">Resultado</th><th scope="col">Feedback</th></tr></thead>
               <tbody>
                 {past.map((b) => (
                   <tr key={b.id}>
@@ -343,6 +363,13 @@ export default async function MyAgendaPage({ searchParams }) {
                     <td>{b.booking_type?.name}</td>
                     <td className="text-muted">{b.topic}</td>
                     <td className={b.status.includes('no_show') ? 'text-danger' : ''}>{STATUS_LABELS[b.status] ?? b.status}</td>
+                    <td>
+                      {feedbackIds.has(b.id)
+                        ? <Link className="link" href={`/mi-agenda/feedback/${b.id}`}>✓ Ver</Link>
+                        : canGiveFeedback(b, now)
+                          ? <Link className={pending.some((p) => p.id === b.id) ? 'copy-button' : 'link'} href={`/mi-agenda/feedback/${b.id}`}>Cargar</Link>
+                          : <span className="text-muted">—</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -351,5 +378,6 @@ export default async function MyAgendaPage({ searchParams }) {
         )}
       </details>
     </>
+    </ReadOnlyIf>
   );
 }

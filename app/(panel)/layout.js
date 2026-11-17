@@ -1,13 +1,17 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '../../src/session.js';
-import { canReadAcademyMentorships, getCurrentUser, roleInAcademy } from '../../src/integrations/fourGeeks/access.js';
-import { mentorProfilesFor } from '../../src/web/currentUser.js';
+import { roleInAcademy } from '../../src/integrations/fourGeeks/access.js';
+import { mentorProfilesFor, optionalUser } from '../../src/web/currentUser.js';
 import { uiPrefs } from '../../src/web/uiPrefs.js';
+import { checkStaffToken } from '../../src/web/staffAccess.js';
+import { studentRoleOf } from '../../src/web/studentAccess.js';
 import Sidebar from '../Sidebar.js';
 import { AppShell } from '../ui/AppShell.js';
+import ViewAsBanner from '../ui/ViewAsBanner.js';
+import { viewAsTarget } from '../../src/web/viewAs.js';
 import ThemeToggle from '../ui/ThemeToggle.js';
+import GlobalStudentSearch from '../ui/GlobalStudentSearch.js';
 
-const apiUrl = () => process.env.API_URL_4GEEKS || 'https://breathecode.herokuapp.com/v1';
 const academyId = () => (process.env.ACADEMY_IDS || '6').split(',')[0].trim();
 
 // Todo lo que está dentro de (panel) es solo para staff: requiere sesión
@@ -20,8 +24,8 @@ export default async function PanelLayout({ children }) {
   let user = null;
   try {
     [isStaff, user] = await Promise.all([
-      canReadAcademyMentorships({ apiUrl: apiUrl(), token: session.token, academyId: academyId() }),
-      getCurrentUser({ apiUrl: apiUrl(), token: session.token }),
+      checkStaffToken(session.token),
+      optionalUser(),
     ]);
   } catch (error) {
     return <main className="main"><div className="notice" role="alert">No se pudo verificar tu acceso con 4Geeks: {error.message}</div></main>;
@@ -34,12 +38,23 @@ export default async function PanelLayout({ children }) {
     uiPrefs(),
   ]);
 
+  const canSeeStudents = Boolean(studentRoleOf(user));
+  const viewAs = await viewAsTarget();
+  // Mientras se ve como mentor, las páginas del staff no se muestran: un mentor no las ve.
+  if (viewAs) redirect('/mi-agenda');
+
   return (
     <AppShell
       initialCollapsed={prefs.sidebarCollapsed}
-      sidebar={<Sidebar user={user} role={roleInAcademy(user, academyId())} isMentor={isMentor} />}
-          toolbar={<ThemeToggle initial={prefs.theme} />}
+      sidebar={<Sidebar user={user} role={roleInAcademy(user, academyId())} isMentor={isMentor || Boolean(viewAs)} canSeeStudents={canSeeStudents} />}
+      toolbar={(
+        <>
+          {canSeeStudents && <GlobalStudentSearch />}
+          <ThemeToggle initial={prefs.theme} />
+        </>
+      )}
     >
+      {viewAs && <ViewAsBanner name={viewAs.name} />}
       {children}
     </AppShell>
   );

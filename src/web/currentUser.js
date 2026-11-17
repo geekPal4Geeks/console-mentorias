@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { getSession } from '../session.js';
 import { getCurrentUser } from '../integrations/fourGeeks/access.js';
 import { createBookingRepositoryFromEnv } from '../integrations/bookingRepository.js';
+import { rememberUser } from './authCache.js';
 
 export const apiUrl = () => process.env.API_URL_4GEEKS || 'https://breathecode.herokuapp.com/v1';
 export const displayTimezone = () => process.env.APP_TIMEZONE || 'Europe/Madrid';
@@ -15,7 +16,11 @@ export const publicMentorTemplate = () => process.env.PUBLIC_MENTOR_URL_TEMPLATE
 export const meetingTemplate = () => process.env.MEETING_URL_TEMPLATE || 'https://s.4geeks.com/mentor/meet/{slug}';
 
 // Una sola consulta a 4Geeks y a la base por pedido, aunque la usen el layout y la página.
-const loadUser = cache(async (token) => getCurrentUser({ apiUrl: apiUrl(), token }));
+// Además se recuerda unos segundos entre pedidos (authCache), para no consultar 4Geeks en cada página.
+const loadUser = cache(async (token) => rememberUser(token, async () => {
+  const user = await getCurrentUser({ apiUrl: apiUrl(), token });
+  return { value: user, keep: Boolean(user) };
+}));
 const loadMentorProfiles = cache(async (id, email) => createBookingRepositoryFromEnv().listMentorsForUser({ id, email }));
 
 /** Devuelve { token, user } o manda al login, con vuelta a `nextPath` después de entrar. */
