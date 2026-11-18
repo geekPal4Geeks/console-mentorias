@@ -58,6 +58,7 @@ export default async function RequestsPage({ searchParams }) {
               <article key={r.id} className="request-item">
                 <div>
                   <strong>{r.name || r.email}</strong> · {KIND[r.kind]}: <strong>{r.service_name}</strong>
+                  {r.kind === 'activar' && r.listing && <span className={r.listing === 'UNLISTED' ? 'pill pill-info' : 'pill pill-success'}>{r.listing === 'UNLISTED' ? 'Solo sus alumnos' : 'Para todos'}</span>}
                   <div className="text-muted">
                     {r.academy_id ? `${academyName(r.academy_id)} · ` : ''}{formatDate(r.created_at)} · enlace: <code>{meetingUrl(template, { slug: r.slug }).replace(/^https?:\/\//, '')}</code>
                   </div>

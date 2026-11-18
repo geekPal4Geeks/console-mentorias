@@ -7,7 +7,7 @@ import { apiUrl, appUrl, optionalUser } from '../../../../src/web/currentUser.js
 import { bookingLink, isLocalAppUrl } from '../../../../src/domain/booking.js';
 import { cleanAbbrev, activationChanges } from '../../../../src/domain/mentorLinks.js';
 import { buildMentorProfilePayload, createMentorProfile, getMentorProfile, updateMentorProfile } from '../../../../src/integrations/fourGeeks/mentorship.js';
-import { approveOwnLink, findBackupMeetingUrl } from '../../../../src/application/mentorRequests.js';
+import { approveOwnLink, findBackupMeetingUrl, approvalMessage } from '../../../../src/application/mentorRequests.js';
 import { createMentorRequestRepositoryFromEnv } from '../../../../src/integrations/mentorRequestRepository.js';
 import { createSlackClient } from '../../../../src/integrations/slackClient.js';
 import { syncAcademyMentors } from '../../../../src/web/mentorSync.js';
@@ -75,7 +75,7 @@ export async function approveRequest(formData) {
       const profiles = await repo.profilesFor({ userId: request.user_id, email: request.email });
       const profile = profiles.find((p) => (p.service_ids ?? []).includes(Number(request.service_id)));
       if (!profile) throw new Error('No encontramos la agenda que hay que activar. Revisa el perfil en 4Geeks.');
-      const changes = activationChanges({ profile, appUrl: appUrl() });
+      const changes = activationChanges({ profile, appUrl: appUrl(), listing: request.listing });
       const meetingUrl = await findBackupMeetingUrl({ profiles, preferId: profile.id, getProfile: (p) => getMentorProfile({ apiUrl: apiUrl(), token: session.token, academyId: String(p.academy_id), mentorId: p.id }) });
       if (!meetingUrl) throw new Error(NO_MEETING);
       changes.online_meeting_url = meetingUrl;
@@ -109,8 +109,7 @@ export async function approveRequest(formData) {
       ? `:white_check_mark: Ya tienes un enlace propio para *${request.service_name}*: ${link}\nEs una agenda nueva: carga tus horarios para ese servicio en ${appUrl()}/mi-agenda para empezar a recibir reservas.`
       : `:white_check_mark: Tu enlace de *${request.service_name}* ahora lleva a la plataforma: ${link}\nSi antes usabas Calendly, tus horarios no se pasan solos: cárgalos en ${appUrl()}/mi-agenda para que tus alumnos puedan reservar.`);
   } else {
-    const newLink = request.kind === 'activar' && linkMode ? `\nTu enlace ahora lleva a la plataforma: ${linkMode}` : '';
-    await tellMentor(request.email, `:white_check_mark: Tu solicitud para *${request.service_name}* fue aprobada.${newLink}\nCarga tus horarios en ${appUrl()}/mi-agenda para empezar a recibir reservas.`);
+    await tellMentor(request.email, approvalMessage({ request, appUrl: appUrl(), link: bookingLink(appUrl(), request.slug), newLink: request.kind === 'activar' ? linkMode : null }));
   }
   redirect(`${BACK}?aprobada=1`);
 }

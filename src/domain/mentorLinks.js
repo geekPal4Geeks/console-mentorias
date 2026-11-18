@@ -53,7 +53,7 @@ export const SERVICE_STATUS = {
  * - canRequestLink: el servicio funciona, pero comparte agenda con otros servicios ('compartida') o su enlace en
  *   4Geeks lleva a otro sitio ('externo'): se puede pedir un enlace propio.
  */
-export function serviceStatuses({ services, profiles, links, requests, bookingBase = null }) {
+export function serviceStatuses({ services, profiles, links, requests, bookingBase = null, withHours = null }) {
   const base = bookingBase ? String(bookingBase).replace(/\/$/, '').toLowerCase() : null;
   return services.map((service) => {
     const profile = profiles.find((p) => (p.service_ids ?? []).includes(service.service_id));
@@ -81,16 +81,18 @@ export function serviceStatuses({ services, profiles, links, requests, bookingBa
       shared,
       external,
       fixedOnActivate,
+      // null: no se sabe (no se consultaron los horarios).
+      hasHours: withHours ? withHours.has(service.service_id) : null,
     };
   });
 }
 
 /**
- * Cambios para activar una agenda en 4Geeks. Si es de un solo servicio y su enlace lleva a otro sitio
+ * Cambios para activar una agenda en 4Geeks, listada (ACTIVE) o solo con el enlace (UNLISTED), según eligió el mentor. Si es de un solo servicio y su enlace lleva a otro sitio
  * (por ejemplo, Calendly), también pasa a esta plataforma. Desde una copia local no se toca el enlace.
  */
-export function activationChanges({ profile, appUrl }) {
-  const changes = { status: 'ACTIVE' };
+export function activationChanges({ profile, appUrl, listing = null }) {
+  const changes = { status: listing === 'UNLISTED' ? 'UNLISTED' : 'ACTIVE' };
   if (!profile?.booking_url || !profile.slug || !appUrl || isLocalAppUrl(appUrl)) return changes;
   const base = String(appUrl).replace(/\/$/, '').toLowerCase();
   const single = (profile.service_ids ?? []).length <= 1;
@@ -106,4 +108,15 @@ export function requestInScope(request, allowed) {
 /** Cuántas solicitudes pendientes le tocan a este staff. */
 export function pendingInScope(requests, allowed) {
   return requests.filter((r) => r.status === 'pendiente' && requestInScope(r, allowed)).length;
+}
+
+/** Lo que el mentor elige al pedir activar: 'UNLISTED' (solo sus alumnos, con el enlace) o 'ACTIVE' (listado para todos). */
+export function readListing(value) {
+  return value === 'UNLISTED' || value === 'ACTIVE' ? value : null;
+}
+
+/** Ids de servicio que tienen días y horarios cargados en alguna agenda de la persona. */
+export function servicesWithHours(bookingTypes, rules) {
+  const withRules = new Set(rules.map((r) => r.booking_type_id));
+  return new Set(bookingTypes.filter((t) => withRules.has(t.id)).map((t) => Number(t.service_id)));
 }

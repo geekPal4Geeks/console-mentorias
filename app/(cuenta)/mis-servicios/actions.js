@@ -10,6 +10,7 @@ import { createStaffTokenProvider } from '../../../src/integrations/fourGeeks/au
 import { syncAcademyMentors } from '../../../src/web/mentorSync.js';
 import { meetingUrl } from '../../../src/domain/calendarLinks.js';
 import { academyName } from '../../../src/domain/academies.js';
+import { readListing } from '../../../src/domain/mentorLinks.js';
 import { createSlackClient } from '../../../src/integrations/slackClient.js';
 
 /** El mentor pide activar un servicio, empezar a darlo o un enlace propio para él. Avisa al canal académico de Slack. */
@@ -23,6 +24,11 @@ export async function requestService(formData) {
   // "Enlace propio": para un servicio que ya funciona pero comparte agenda o lleva a otro sitio (Calendly…).
   const wantsLink = formData.get('kind') === 'enlace';
   if (wantsLink ? !row.canRequestLink : !row.canRequest) redirect('/mis-servicios?error=no-disponible');
+  // Activar: elige si queda listada para todos o solo para sus alumnos, y antes tiene que cargar sus horarios.
+  const activating = !wantsLink && row.kind === 'activar';
+  const listing = activating ? readListing(formData.get('listing')) : null;
+  if (activating && !listing) redirect('/mis-servicios?error=visibilidad');
+  if (activating && row.hasHours === false) redirect('/mis-servicios?error=sin-horarios');
   const academyId = row.service.academy_id ?? null;
   let slug = row.slug;
   if (wantsLink) {
@@ -44,6 +50,7 @@ export async function requestService(formData) {
       service_name: row.service.name,
       slug,
       kind: wantsLink ? 'enlace' : row.kind,
+      ...(listing ? { listing } : {}),
     });
   } catch {
     redirect('/mis-servicios?error=no-enviada');
@@ -55,7 +62,7 @@ export async function requestService(formData) {
     try {
       await createSlackClient({ token: process.env.SLACK_BOT_TOKEN }).postToChannel(channel, requestMessage({
         name: created.name, email: created.email, sede: academyId ? academyName(academyId) : null,
-        serviceName: created.service_name, kind: created.kind,
+        serviceName: created.service_name, kind: created.kind, listing: created.listing,
         link: created.slug ? meetingUrl(publicMentorTemplate(), { slug: created.slug }) : null,
         panelUrl: `${appUrl()}/mentores/solicitudes`,
       }));
