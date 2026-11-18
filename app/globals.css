@@ -635,6 +635,14 @@ button.btn-secondary { font: inherit; font-weight: 700; background: none; }
 .mini-steps strong { color: var(--foreground); }
 
 /* ---------- Guía de mentorías ---------- */
+.video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
+.video-guide { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.video-guide video { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-field); border: 1px solid var(--border); background: #0b1020; }
+.video-guide figcaption { display: flex; flex-wrap: wrap; gap: 4px var(--space-2); align-items: baseline; }
+.video-guide figcaption .cell-hint { flex-basis: 100%; }
+.video-details summary { cursor: pointer; }
+.video-details[open] summary { margin-bottom: var(--space-3); }
+.video-details .video-guide { max-width: 720px; }
 .guide-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .guide-toc a { font-size: 13px; font-weight: 700; color: var(--muted-foreground); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-full); padding: 6px 14px; }
 .guide-toc a:hover { color: var(--primary); border-color: var(--primary); }

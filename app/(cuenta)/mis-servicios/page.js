@@ -9,6 +9,7 @@ import { publicMentorTemplate } from '../../../src/web/currentUser.js';
 import { requestService, deactivateService } from './actions.js';
 import Link from 'next/link';
 import { academyName } from '../../../src/domain/academies.js';
+import VideoGuide from '../../ui/VideoGuide.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +47,13 @@ export default async function MyServicesPage({ searchParams }) {
       {params?.desactivada && <div className="notice notice-success" role="status">Listo: desactivaste el servicio y ya no recibirás reservas nuevas. Avisamos al equipo académico. Si quieres volver, puedes solicitar activarlo de nuevo.</div>}
       {params?.enviada && <div className="notice notice-success" role="status">Solicitud enviada. Te avisaremos por Slack cuando el equipo académico la revise.</div>}
       {params?.error && <div className="notice" role="alert">{ERRORS[params.error] ?? 'Algo salió mal. Inténtalo de nuevo.'}</div>}
+
+      {eligible && rows.some((r) => r.canRequestLink) && (
+        <details className="card video-details">
+          <summary className="link-button">¿Cómo pedir un enlace propio? Ver el video (1 min)</summary>
+          <VideoGuide video="enlace" />
+        </details>
+      )}
 
       {eligible && sedes.length > 1 && (
         <section className="card filter-bar" aria-label="Sede">

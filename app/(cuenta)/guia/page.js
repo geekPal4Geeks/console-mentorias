@@ -6,6 +6,7 @@ import { loadPayPolicy } from '../../../src/application/payroll.js';
 import { createPayRepositoryFromEnv } from '../../../src/integrations/payRepository.js';
 import { MIN_PAID_MINUTES } from '../../../src/domain/payroll.js';
 import { DEFAULT_REMINDER_HOURS } from '../../../src/domain/reminders.js';
+import VideoGuide from '../../ui/VideoGuide.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +39,15 @@ export default async function MentorGuidePage() {
       <nav className="guide-toc" aria-label="Secciones de la guía">
         {SECTIONS.map((section) => <a key={section.id} href={`#${section.id}`}>{section.label}</a>)}
       </nav>
+
+      <section className="card" id="videos" aria-labelledby="videos-titulo">
+        <h2 className="card-title" id="videos-titulo">Videos</h2>
+        <p className="card-subtitle">Si eres nuevo, empieza por el de bienvenida: recorre todo el panel.</p>
+        <div className="video-grid">
+          <VideoGuide video="demo" description="Agenda, reservas, recordatorios, feedback, cohortes y pago." />
+          <VideoGuide video="enlace" description="Para que tus alumnos reserven aquí y no en Calendly." />
+        </div>
+      </section>
 
       <div className="guide-key" role="note">
         <span className="guide-key-icon" aria-hidden="true"><Icon name="key" /></span>
@@ -163,6 +173,7 @@ export default async function MentorGuidePage() {
 }
 
 const SECTIONS = [
+  { id: 'videos', label: 'Videos' },
   { id: 'antes', label: 'Antes' },
   { id: 'durante', label: 'Durante' },
   { id: 'despues', label: 'Después' },
