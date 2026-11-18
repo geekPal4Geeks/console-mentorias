@@ -118,7 +118,7 @@ export default async function MyServicesPage({ searchParams }) {
                             {!working && row.fixedOnActivate && ' Al activar el servicio pasará a llevar aquí.'}
                           </div>
                         )}
-                        {working && row.shared && <div className="cell-hint hint-danger">Este enlace lo comparte con otros servicios tuyos.</div>}
+                        {working && row.shared && !row.external && <div className="cell-hint hint-danger">Este enlace lo comparte con otros servicios tuyos.</div>}
                       </td>
                       <td>
                         {working && row.profileId && (
