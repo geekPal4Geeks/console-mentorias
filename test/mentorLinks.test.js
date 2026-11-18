@@ -157,3 +157,19 @@ test('activar una agenda de un solo servicio también pasa su enlace a la plataf
   assert.deepEqual(activationChanges({ profile: { slug: 'ana', service_ids: [1, 2], booking_url: 'https://calendly.com/ana' }, appUrl: app }), { status: 'ACTIVE' });
   assert.deepEqual(activationChanges({ profile: { slug: 'ana-c', service_ids: [3], booking_url: 'https://calendly.com/ana' }, appUrl: 'http://localhost:3000' }), { status: 'ACTIVE' });
 });
+
+test('sala de respaldo: la toma de la agenda preferida o de otra del mentor; null si ninguna la tiene', async () => {
+  const { findBackupMeetingUrl } = await import('../src/application/mentorRequests.js');
+  const full = { 1: { online_meeting_url: '' }, 2: { online_meeting_url: 'https://meet.example.com/ana' }, 3: { online_meeting_url: 'https://meet.example.com/otra' } };
+  const getProfile = async (p) => { if (p.id === 9) throw new Error('403'); return full[p.id]; };
+  assert.equal(await findBackupMeetingUrl({ profiles: [{ id: 9 }, { id: 1 }, { id: 2 }, { id: 3 }], getProfile }), 'https://meet.example.com/ana');
+  assert.equal(await findBackupMeetingUrl({ profiles: [{ id: 2 }, { id: 3 }], getProfile, preferId: 3 }), 'https://meet.example.com/otra');
+  assert.equal(await findBackupMeetingUrl({ profiles: [{ id: 1 }], getProfile }), null);
+});
+
+test('agenda nueva: lleva la sala de respaldo si se conoce', async () => {
+  const { buildMentorProfilePayload } = await import('../src/integrations/fourGeeks/mentorship.js');
+  const base = { academyId: 6, userId: 1, email: 'a@x.test', slug: 'ana-gp', bookingUrl: 'https://p/reservar/ana-gp', serviceIds: [5], pricePerHour: 20 };
+  assert.equal(buildMentorProfilePayload({ ...base, onlineMeetingUrl: 'https://meet.example.com/ana' }).online_meeting_url, 'https://meet.example.com/ana');
+  assert.equal('online_meeting_url' in buildMentorProfilePayload(base), false);
+});

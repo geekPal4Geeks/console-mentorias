@@ -7,7 +7,7 @@ import { apiUrl, appUrl, optionalUser } from '../../../../src/web/currentUser.js
 import { bookingLink, isLocalAppUrl } from '../../../../src/domain/booking.js';
 import { cleanAbbrev, activationChanges } from '../../../../src/domain/mentorLinks.js';
 import { buildMentorProfilePayload, createMentorProfile, getMentorProfile, updateMentorProfile } from '../../../../src/integrations/fourGeeks/mentorship.js';
-import { approveOwnLink } from '../../../../src/application/mentorRequests.js';
+import { approveOwnLink, findBackupMeetingUrl } from '../../../../src/application/mentorRequests.js';
 import { createMentorRequestRepositoryFromEnv } from '../../../../src/integrations/mentorRequestRepository.js';
 import { createSlackClient } from '../../../../src/integrations/slackClient.js';
 import { syncAcademyMentors } from '../../../../src/web/mentorSync.js';
@@ -33,6 +33,8 @@ async function tellMentor(email, text) {
     console.error('[solicitudes] no se pudo avisar al mentor:', error.message);
   }
 }
+
+const NO_MEETING = 'El mentor no tiene sala de videollamada de respaldo (online_meeting_url) en ninguna de sus agendas de 4Geeks, y 4Geeks no deja activar sin ella. Agrégala en su perfil de 4Geeks y vuelve a aprobar.';
 
 /** Aprueba: crea la agenda en 4Geeks con el enlace reservado, activa la que ya existe o da un enlace propio a un servicio. */
 export async function approveRequest(formData) {
@@ -74,18 +76,23 @@ export async function approveRequest(formData) {
       const profile = profiles.find((p) => (p.service_ids ?? []).includes(Number(request.service_id)));
       if (!profile) throw new Error('No encontramos la agenda que hay que activar. Revisa el perfil en 4Geeks.');
       const changes = activationChanges({ profile, appUrl: appUrl() });
+      const meetingUrl = await findBackupMeetingUrl({ profiles, preferId: profile.id, getProfile: (p) => getMentorProfile({ apiUrl: apiUrl(), token: session.token, academyId: String(p.academy_id), mentorId: p.id }) });
+      if (!meetingUrl) throw new Error(NO_MEETING);
+      changes.online_meeting_url = meetingUrl;
       await updateMentorProfile({ apiUrl: apiUrl(), token: session.token, academyId: String(profile.academy_id), mentorId: profile.id, changes });
       if (changes.booking_url) linkMode = changes.booking_url;
       await syncAcademyMentors(profile.academy_id);
     } else {
       if (!Number.isFinite(pricePerHour)) throw new Error('Indica el precio por hora.');
+      const others = await repo.profilesFor({ userId: request.user_id, email: request.email });
+      const onlineMeetingUrl = await findBackupMeetingUrl({ profiles: others, getProfile: (p) => getMentorProfile({ apiUrl: apiUrl(), token: session.token, academyId: String(p.academy_id), mentorId: p.id }) });
       await createMentorProfile({
         apiUrl: apiUrl(),
         token: session.token,
         academyId,
         payload: buildMentorProfilePayload({
           academyId, userId: request.user_id, email: request.email, slug: request.slug,
-          bookingUrl: bookingLink(appUrl(), request.slug), serviceIds: [request.service_id], syllabusIds, pricePerHour,
+          bookingUrl: bookingLink(appUrl(), request.slug), serviceIds: [request.service_id], syllabusIds, pricePerHour, onlineMeetingUrl,
         }),
       });
       await syncAcademyMentors(academyId);

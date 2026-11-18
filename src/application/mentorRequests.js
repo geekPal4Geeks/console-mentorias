@@ -100,7 +100,26 @@ export async function approveOwnLink({ request, oldProfile, academyId, link, bui
     syllabusIds: (oldProfile.syllabus ?? []).map((s) => Number(typeof s === 'object' && s !== null ? s.id : s)).filter(Boolean),
     pricePerHour: oldProfile.price_per_hour,
     oneLineBio: oldProfile.one_line_bio || '',
+    onlineMeetingUrl: oldProfile.online_meeting_url || null,
   }));
   await update(oldProfile.id, { services: services.filter((id) => id !== serviceId) });
   return 'separada';
+}
+
+/**
+ * Sala de videollamada de respaldo (online_meeting_url) del mentor: la primera que tenga alguna de sus agendas.
+ * 4Geeks no deja activar una agenda sin ella. `getProfile(profile)` trae el perfil completo de 4Geeks.
+ * Si una agenda no se puede leer, se prueba con la siguiente. Devuelve null si ninguna la tiene.
+ */
+export async function findBackupMeetingUrl({ profiles, getProfile, preferId = null }) {
+  const ordered = [...profiles].sort((a, b) => (a.id === preferId ? -1 : b.id === preferId ? 1 : 0));
+  for (const profile of ordered) {
+    try {
+      const full = await getProfile(profile);
+      if (full?.online_meeting_url) return full.online_meeting_url;
+    } catch {
+      // Sigue con la próxima agenda.
+    }
+  }
+  return null;
 }
