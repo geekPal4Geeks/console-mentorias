@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { suggestAbbrev, cleanAbbrev, personSlug, uniqueSlug, serviceStatuses } from '../src/domain/mentorLinks.js';
+import { suggestAbbrev, cleanAbbrev, personSlug, uniqueSlug, serviceStatuses, requestInScope, pendingInScope } from '../src/domain/mentorLinks.js';
 
 test('abreviatura sugerida por iniciales', () => {
   assert.equal(suggestAbbrev('Mentoría técnica'), 'mt');
@@ -118,4 +118,18 @@ test('dirección local: desde ahí no se escriben enlaces en 4Geeks', async () =
     assert.equal(isLocalAppUrl(url), true, url);
   }
   for (const url of ['https://console-mentorias.vercel.app', 'https://panel.ejemplo.com/']) assert.equal(isLocalAppUrl(url), false, url);
+});
+
+test('solicitudes pendientes según las sedes del staff', () => {
+  const requests = [
+    { status: 'pendiente', academy_id: 6 },
+    { status: 'pendiente', academy_id: '6' },
+    { status: 'pendiente', academy_id: 9 },
+    { status: 'pendiente', academy_id: null },
+    { status: 'aprobada', academy_id: 6 },
+  ];
+  assert.equal(pendingInScope(requests, [6]), 3);
+  assert.equal(pendingInScope(requests, [9]), 2);
+  assert.equal(pendingInScope([], [6]), 0);
+  assert.equal(requestInScope({ academy_id: 9 }, [6]), false);
 });

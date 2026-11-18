@@ -62,6 +62,8 @@ export async function requestService(formData) {
     } catch (error) {
       console.error('[requestService] no se pudo avisar por Slack:', error.message);
     }
+  } else {
+    console.warn('[requestService] sin aviso por Slack: falta SLACK_BOT_TOKEN o SLACK_ACADEMIC_CHANNEL_ID');
   }
   redirect('/mis-servicios?enviada=1');
 }

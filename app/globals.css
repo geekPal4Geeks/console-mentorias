@@ -110,6 +110,8 @@ a { color: inherit; text-decoration: none; }
 .nav-item { display: flex; align-items: center; justify-content: space-between; padding: 10px var(--space-3); border-radius: var(--radius-field); font-weight: 600; }
 .nav-item:hover { background: var(--surface-2); }
 .nav-item[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
+/* Contador de pendientes en el menú */
+.count-badge { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 800; text-align: center; }
 .nav-item[aria-disabled="true"] { color: var(--muted-foreground); pointer-events: none; }
 
 /* Badge numerado amarillo */

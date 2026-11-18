@@ -5,6 +5,7 @@ import Sidebar from '../Sidebar.js';
 import { AppShell } from '../ui/AppShell.js';
 import ViewAsBanner from '../ui/ViewAsBanner.js';
 import { viewAsTarget } from '../../src/web/viewAs.js';
+import { pendingRequestCount } from '../../src/web/pendingRequests.js';
 import ThemeToggle from '../ui/ThemeToggle.js';
 import GlobalStudentSearch from '../ui/GlobalStudentSearch.js';
 import { optionalUser, mentorProfilesFor } from '../../src/web/currentUser.js';
@@ -30,6 +31,7 @@ export default async function AccountLayout({ children }) {
     : false;
   // "Ver como mentor": el menú muestra el grupo "Como mentor" aunque quien mira no sea mentor.
   const viewAs = isStaff ? await viewAsTarget() : null;
+  const pendingRequests = isStaff && !viewAs ? await pendingRequestCount() : 0;
 
   if (isStaff) {
     return (
@@ -37,7 +39,7 @@ export default async function AccountLayout({ children }) {
         <TimezoneSync />
         <AppShell
           initialCollapsed={prefs.sidebarCollapsed}
-          sidebar={<Sidebar user={user} role={roleInAcademy(user, staffAcademyId())} isMentor={isMentor || Boolean(viewAs)} canSeeStudents={canSeeStudents} viewingAs={Boolean(viewAs)} />}
+          sidebar={<Sidebar user={user} role={roleInAcademy(user, staffAcademyId())} isMentor={isMentor || Boolean(viewAs)} canSeeStudents={canSeeStudents} viewingAs={Boolean(viewAs)} pendingRequests={pendingRequests} />}
           toolbar={(
             <>
               {canSeeStudents && <GlobalStudentSearch />}

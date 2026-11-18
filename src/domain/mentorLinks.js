@@ -79,3 +79,13 @@ export function serviceStatuses({ services, profiles, links, requests, bookingBa
     };
   });
 }
+
+/** Una solicitud sin sede la ve cualquier staff; con sede, solo quien tiene esa sede. */
+export function requestInScope(request, allowed) {
+  return !request.academy_id || allowed.includes(Number(request.academy_id));
+}
+
+/** Cuántas solicitudes pendientes le tocan a este staff. */
+export function pendingInScope(requests, allowed) {
+  return requests.filter((r) => r.status === 'pendiente' && requestInScope(r, allowed)).length;
+}

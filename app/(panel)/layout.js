@@ -9,6 +9,7 @@ import Sidebar from '../Sidebar.js';
 import { AppShell } from '../ui/AppShell.js';
 import ViewAsBanner from '../ui/ViewAsBanner.js';
 import { viewAsTarget } from '../../src/web/viewAs.js';
+import { pendingRequestCount } from '../../src/web/pendingRequests.js';
 import ThemeToggle from '../ui/ThemeToggle.js';
 import GlobalStudentSearch from '../ui/GlobalStudentSearch.js';
 
@@ -33,9 +34,10 @@ export default async function PanelLayout({ children }) {
   if (!user) redirect('/login');
   // Quien no es staff (alumnos, mentores) va a sus reservas.
   if (!isStaff) redirect('/mis-reservas');
-  const [isMentor, prefs] = await Promise.all([
+  const [isMentor, prefs, pendingRequests] = await Promise.all([
     mentorProfilesFor(user).then((profiles) => profiles.length > 0),
     uiPrefs(),
+    pendingRequestCount(),
   ]);
 
   const canSeeStudents = Boolean(studentRoleOf(user));
@@ -46,7 +48,7 @@ export default async function PanelLayout({ children }) {
   return (
     <AppShell
       initialCollapsed={prefs.sidebarCollapsed}
-      sidebar={<Sidebar user={user} role={roleInAcademy(user, academyId())} isMentor={isMentor || Boolean(viewAs)} canSeeStudents={canSeeStudents} />}
+      sidebar={<Sidebar user={user} role={roleInAcademy(user, academyId())} isMentor={isMentor || Boolean(viewAs)} canSeeStudents={canSeeStudents} pendingRequests={pendingRequests} />}
       toolbar={(
         <>
           {canSeeStudents && <GlobalStudentSearch />}
