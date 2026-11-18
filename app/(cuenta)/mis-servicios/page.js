@@ -116,6 +116,7 @@ export default async function MyServicesPage({ searchParams }) {
                           <div className="cell-hint hint-danger">
                             En 4Geeks este enlace todavía lleva a otro sitio (por ejemplo, Calendly), no a esta plataforma.
                             {!working && row.fixedOnActivate && ' Al activar el servicio pasará a llevar aquí.'}
+                            {' '}Tus horarios de Calendly no se pasan solos: cárgalos en <Link className="link" href="/mi-agenda">Mi agenda</Link>.{working && !row.shared && ' Si lo haces antes de pedir el enlace propio, tus alumnos podrán reservar desde el primer momento.'}
                           </div>
                         )}
                         {working && row.shared && !row.external && <div className="cell-hint hint-danger">Este enlace lo comparte con otros servicios tuyos.</div>}

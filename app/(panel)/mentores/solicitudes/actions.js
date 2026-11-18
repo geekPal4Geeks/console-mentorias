@@ -100,7 +100,7 @@ export async function approveRequest(formData) {
     const link = bookingLink(appUrl(), request.slug);
     await tellMentor(request.email, linkMode === 'separada'
       ? `:white_check_mark: Ya tienes un enlace propio para *${request.service_name}*: ${link}\nEs una agenda nueva: carga tus horarios para ese servicio en ${appUrl()}/mi-agenda para empezar a recibir reservas.`
-      : `:white_check_mark: Tu enlace de *${request.service_name}* ahora lleva a la plataforma: ${link}\nTus horarios no cambian.`);
+      : `:white_check_mark: Tu enlace de *${request.service_name}* ahora lleva a la plataforma: ${link}\nSi antes usabas Calendly, tus horarios no se pasan solos: cárgalos en ${appUrl()}/mi-agenda para que tus alumnos puedan reservar.`);
   } else {
     const newLink = request.kind === 'activar' && linkMode ? `\nTu enlace ahora lleva a la plataforma: ${linkMode}` : '';
     await tellMentor(request.email, `:white_check_mark: Tu solicitud para *${request.service_name}* fue aprobada.${newLink}\nCarga tus horarios en ${appUrl()}/mi-agenda para empezar a recibir reservas.`);
