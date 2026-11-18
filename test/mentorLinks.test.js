@@ -111,3 +111,11 @@ test('aprobar un enlace propio: separa el servicio en una agenda nueva, o solo c
   assert.equal(await approveOwnLink({ request: { ...request, slug: 'ana-lopez-m' }, oldProfile: alone, ...deps }), 'enlace');
   assert.deepEqual(calls, [['cambiar', 11, { booking_url: 'https://panel.ejemplo.com/reservar/ana-lopez-m' }]]);
 });
+
+test('dirección local: desde ahí no se escriben enlaces en 4Geeks', async () => {
+  const { isLocalAppUrl } = await import('../src/domain/booking.js');
+  for (const url of ['http://localhost:3000', 'http://127.0.0.1:3999', 'http://192.168.1.20:3000', 'http://10.0.0.5', 'http://app.localhost', 'no-es-una-url']) {
+    assert.equal(isLocalAppUrl(url), true, url);
+  }
+  for (const url of ['https://console-mentorias.vercel.app', 'https://panel.ejemplo.com/']) assert.equal(isLocalAppUrl(url), false, url);
+});

@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { getSession } from '../../../../src/session.js';
 import { staffAcademies } from '../../../../src/web/staffAccess.js';
 import { apiUrl, appUrl, optionalUser } from '../../../../src/web/currentUser.js';
-import { bookingLink } from '../../../../src/domain/booking.js';
+import { bookingLink, isLocalAppUrl } from '../../../../src/domain/booking.js';
 import { cleanAbbrev } from '../../../../src/domain/mentorLinks.js';
 import { buildMentorProfilePayload, createMentorProfile, getMentorProfile, updateMentorProfile, updateMentorStatus } from '../../../../src/integrations/fourGeeks/mentorship.js';
 import { approveOwnLink } from '../../../../src/application/mentorRequests.js';
@@ -40,6 +40,10 @@ export async function approveRequest(formData) {
   const repo = createMentorRequestRepositoryFromEnv();
   const request = await repo.getRequest(String(formData.get('id')));
   if (!request || request.status !== 'pendiente') redirect(`${BACK}?error=${encodeURIComponent('La solicitud ya no está pendiente.')}`);
+  // Crear o cambiar agendas guarda en 4Geeks el enlace de esta app: desde una copia local quedaría un enlace a localhost.
+  if (request.kind !== 'activar' && isLocalAppUrl(appUrl())) {
+    redirect(`${BACK}?error=${encodeURIComponent(`Esta copia de la app corre en ${appUrl()}: aprobar crearía en 4Geeks un enlace que los alumnos no pueden abrir. Apruébala desde la plataforma publicada.`)}`);
+  }
 
   const wanted = Number(formData.get('academyId') || request.academy_id);
   const academyId = String(allowed.includes(wanted) ? wanted : allowed[0]);
