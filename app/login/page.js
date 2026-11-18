@@ -1,5 +1,6 @@
 import { login } from './actions.js';
 import SubmitButton from '../ui/SubmitButton.js';
+import GithubLoginButton from '../ui/GithubLoginButton.js';
 import { apiUrl, appUrl, safeNextPath } from '../../src/web/currentUser.js';
 
 const ERRORS = {
@@ -51,7 +52,7 @@ export default async function LoginPage({ searchParams }) {
           </p>
           <div className="login-divider"><span>o</span></div>
           {/* Link común (no next/link): sale de la app hacia 4Geeks y GitHub. */}
-          <a className="btn-outline" href={`/api/auth/github?next=${encodeURIComponent(next)}`}>Entrar con GitHub</a>
+          <GithubLoginButton href={`/api/auth/github?next=${encodeURIComponent(next)}`} />
         </div>
         <footer className="login-footer">4Geeks · AI-First</footer>
       </section>
