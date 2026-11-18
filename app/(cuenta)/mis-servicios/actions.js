@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { requireUser, appUrl, apiUrl, publicMentorTemplate } from '../../../src/web/currentUser.js';
 import { refuseWhileViewingAs } from '../../../src/web/viewAs.js';
 import { loadMentorServices } from '../../../src/web/mentorServices.js';
-import { requestMessage, deactivationMessage } from '../../../src/application/mentorRequests.js';
+import { requestMessage, deactivationMessage, reserveOwnLink } from '../../../src/application/mentorRequests.js';
 import { updateMentorStatus } from '../../../src/integrations/fourGeeks/mentorship.js';
 import { createStaffTokenProvider } from '../../../src/integrations/fourGeeks/auth.js';
 import { syncAcademyMentors } from '../../../src/web/mentorSync.js';
@@ -12,16 +12,26 @@ import { meetingUrl } from '../../../src/domain/calendarLinks.js';
 import { academyName } from '../../../src/domain/academies.js';
 import { createSlackClient } from '../../../src/integrations/slackClient.js';
 
-/** El mentor pide activar un servicio o empezar a darlo. Avisa al canal académico de Slack. */
+/** El mentor pide activar un servicio, empezar a darlo o un enlace propio para él. Avisa al canal académico de Slack. */
 export async function requestService(formData) {
   await refuseWhileViewingAs('/mis-servicios');
   const { user } = await requireUser('/mis-servicios');
   const serviceId = Number(formData.get('serviceId'));
-  const { eligible, repo, rows } = await loadMentorServices(user);
+  const { eligible, repo, rows, person, profiles } = await loadMentorServices(user);
   const row = rows.find((r) => r.service.service_id === serviceId);
   if (!eligible || !row) redirect('/mis-servicios?error=servicio');
-  if (!row.canRequest) redirect('/mis-servicios?error=no-disponible');
+  // "Enlace propio": para un servicio que ya funciona pero comparte agenda o lleva a otro sitio (Calendly…).
+  const wantsLink = formData.get('kind') === 'enlace';
+  if (wantsLink ? !row.canRequestLink : !row.canRequest) redirect('/mis-servicios?error=no-disponible');
   const academyId = row.service.academy_id ?? null;
+  let slug = row.slug;
+  if (wantsLink) {
+    try {
+      slug = await reserveOwnLink({ repo, person, service: row.service, profile: profiles.find((p) => p.id === row.profileId) });
+    } catch {
+      redirect('/mis-servicios?error=no-enviada');
+    }
+  }
 
   let created;
   try {
@@ -32,8 +42,8 @@ export async function requestService(formData) {
       academy_id: academyId,
       service_id: serviceId,
       service_name: row.service.name,
-      slug: row.slug,
-      kind: row.kind,
+      slug,
+      kind: wantsLink ? 'enlace' : row.kind,
     });
   } catch {
     redirect('/mis-servicios?error=no-enviada');

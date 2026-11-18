@@ -46,25 +46,36 @@ export const SERVICE_STATUS = {
 
 /**
  * Estado de cada servicio para una persona.
- * `profiles`: perfiles de mentor de la persona ({ id, slug, bc_status, active, service_ids }).
- * `links`: enlaces reservados ({ service_id, slug }). `requests`: pedidos pendientes ({ service_id }).
- * Devuelve [{ service, status, slug, profileId, pending, canRequest, kind }].
+ * `profiles`: perfiles de mentor de la persona ({ id, slug, bc_status, active, service_ids, booking_url }).
+ * `links`: enlaces reservados ({ service_id, slug }). `requests`: pedidos pendientes ({ service_id, kind }).
+ * `bookingBase`: dirección de la app (APP_URL); un booking_url que no empieza así lleva a otro sitio (Calendly…).
+ * Devuelve [{ service, status, slug, profileId, pending, pendingKind, canRequest, kind, canRequestLink, linkReason }].
+ * - canRequestLink: el servicio funciona, pero comparte agenda con otros servicios ('compartida') o su enlace en
+ *   4Geeks lleva a otro sitio ('externo'): se puede pedir un enlace propio.
  */
-export function serviceStatuses({ services, profiles, links, requests }) {
+export function serviceStatuses({ services, profiles, links, requests, bookingBase = null }) {
+  const base = bookingBase ? String(bookingBase).replace(/\/$/, '').toLowerCase() : null;
   return services.map((service) => {
     const profile = profiles.find((p) => (p.service_ids ?? []).includes(service.service_id));
     const status = profile ? String(profile.bc_status || (profile.active ? 'ACTIVE' : 'INNACTIVE')).toUpperCase() : 'NONE';
     const link = links.find((l) => l.service_id === service.service_id);
-    const pending = requests.some((r) => r.service_id === service.service_id);
+    const request = requests.find((r) => r.service_id === service.service_id);
+    const pending = Boolean(request);
     const working = status === 'ACTIVE' || status === 'UNLISTED';
+    const shared = Boolean(profile) && (profile.service_ids ?? []).length > 1;
+    const external = Boolean(profile && base && profile.booking_url && !String(profile.booking_url).toLowerCase().startsWith(base));
+    const linkReason = shared ? 'compartida' : external ? 'externo' : null;
     return {
       service,
       status: SERVICE_STATUS[status] ? status : 'INNACTIVE',
       slug: profile?.slug ?? link?.slug ?? null,
       profileId: profile?.id ?? null,
       pending,
+      pendingKind: request?.kind ?? null,
       canRequest: !working && !pending,
       kind: profile ? 'activar' : 'nuevo',
+      canRequestLink: working && !pending && Boolean(linkReason),
+      linkReason,
     };
   });
 }

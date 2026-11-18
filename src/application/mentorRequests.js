@@ -40,7 +40,9 @@ export async function ensureLinks({ repo, person, services, profiles }) {
 
 /** Texto del aviso de Slack al canal académico. */
 export function requestMessage({ name, email, sede, serviceName, kind, link, panelUrl }) {
-  const what = kind === 'activar' ? `activar su agenda de *${serviceName}*` : `dar mentorías de *${serviceName}*`;
+  const what = kind === 'activar' ? `activar su agenda de *${serviceName}*`
+    : kind === 'enlace' ? `un enlace de reservas propio para *${serviceName}* (hoy comparte agenda o lleva a otro sitio, como Calendly)`
+      : `dar mentorías de *${serviceName}*`;
   return [
     `:mega: *${name || email}*${sede ? ` (${sede})` : ''} solicita ${what}.`,
     link ? `Enlace para los alumnos: ${link}` : null,
@@ -54,4 +56,51 @@ export function deactivationMessage({ name, email, sede, serviceNames, reason })
     `:no_entry: *${name || email}*${sede ? ` (${sede})` : ''} dejó de dar mentorías de *${serviceNames.join('*, *')}*. Su agenda quedó inactiva en 4Geeks.`,
     reason ? `Motivo: ${reason}` : null,
   ].filter(Boolean).join('\n');
+}
+
+/**
+ * Enlace propio para un servicio que hoy comparte agenda o lleva a otro sitio.
+ * - Si la agenda es solo de ese servicio, se conserva su slug (solo cambia a dónde lleva).
+ * - Si la comparte, se usa el enlace ya reservado para ese servicio o se reserva uno nuevo (nombre-apellido-abrev).
+ * Devuelve el slug.
+ */
+export async function reserveOwnLink({ repo, person, service, profile }) {
+  if ((profile?.service_ids ?? []).length <= 1 && profile?.slug) return profile.slug;
+  const email = String(person.email || '').toLowerCase();
+  const existing = (await repo.linksFor(email)).find((l) => l.service_id === service.service_id && l.slug !== profile?.slug);
+  if (existing) return existing.slug;
+  const [saved, taken] = await Promise.all([repo.listAbbrevs(), repo.takenSlugs()]);
+  const slug = uniqueSlug(personSlug(person), abbrevMap([service], saved).get(service.service_id), taken);
+  await repo.insertLinks([{ email, user_id: person.userId ?? null, service_id: service.service_id, slug }]);
+  return slug;
+}
+
+/**
+ * Aprueba un pedido de enlace propio (kind 'enlace') en 4Geeks.
+ * - Si la agenda vieja es solo de ese servicio: se le cambia el enlace de reservas al de la plataforma.
+ * - Si la comparte: se crea una agenda nueva para ese servicio (mismo precio, programas y bio que la vieja)
+ *   con el enlace reservado, y después se saca el servicio de la vieja.
+ * `oldProfile`: el perfil de 4Geeks tal como lo devuelve getMentorProfile. `link(slug)`: enlace de la plataforma.
+ * `create(payload)` y `update(mentorId, changes)`: llamadas a 4Geeks. Devuelve 'enlace' o 'separada'.
+ */
+export async function approveOwnLink({ request, oldProfile, academyId, link, buildPayload, create, update }) {
+  const serviceId = Number(request.service_id);
+  const services = (oldProfile.services ?? []).map((s) => Number(typeof s === 'object' && s !== null ? s.id : s)).filter(Boolean);
+  if (services.length <= 1) {
+    await update(oldProfile.id, { booking_url: link(oldProfile.slug) });
+    return 'enlace';
+  }
+  await create(buildPayload({
+    academyId,
+    userId: request.user_id,
+    email: request.email,
+    slug: request.slug,
+    bookingUrl: link(request.slug),
+    serviceIds: [serviceId],
+    syllabusIds: (oldProfile.syllabus ?? []).map((s) => Number(typeof s === 'object' && s !== null ? s.id : s)).filter(Boolean),
+    pricePerHour: oldProfile.price_per_hour,
+    oneLineBio: oldProfile.one_line_bio || '',
+  }));
+  await update(oldProfile.id, { services: services.filter((id) => id !== serviceId) });
+  return 'separada';
 }

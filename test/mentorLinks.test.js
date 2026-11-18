@@ -55,3 +55,59 @@ test('reserva enlaces solo para servicios sin perfil ni enlace', async () => {
   assert.equal(abbrevMap([{ service_id: 1, name: 'Mock interview' }, { service_id: 2, name: 'Mentoría individual' }], []).get(2), 'mi2');
   assert.match(requestMessage({ name: 'Ana', serviceName: 'Carrera', kind: 'nuevo', panelUrl: 'https://p/x' }), /dar mentorías de \*Carrera\*/);
 });
+
+test('enlace propio: se puede pedir si la agenda se comparte con otros servicios o lleva a otro sitio', () => {
+  const services = [{ service_id: 1 }, { service_id: 2 }, { service_id: 3 }, { service_id: 4 }];
+  const profiles = [
+    { id: 10, slug: 'ana-lopez', bc_status: 'ACTIVE', service_ids: [1, 2], booking_url: 'https://calendly.com/ana' },
+    { id: 11, slug: 'ana-lopez-m', bc_status: 'ACTIVE', service_ids: [3], booking_url: 'https://calendly.com/ana-mock' },
+    { id: 12, slug: 'ana-lopez-c', bc_status: 'ACTIVE', service_ids: [4], booking_url: 'https://panel.ejemplo.com/reservar/ana-lopez-c' },
+  ];
+  const rows = serviceStatuses({ services, profiles, links: [], requests: [{ service_id: 2, kind: 'enlace' }], bookingBase: 'https://panel.ejemplo.com/' });
+  assert.deepEqual(rows.map((r) => [r.canRequestLink, r.linkReason, r.pendingKind]), [
+    [true, 'compartida', null],
+    [false, 'compartida', 'enlace'], // ya lo pidió
+    [true, 'externo', null],
+    [false, null, null], // ya tiene su enlace en la plataforma
+  ]);
+});
+
+test('reserva del enlace propio: conserva el slug si la agenda es solo de ese servicio; si la comparte, reserva uno nuevo', async () => {
+  const { reserveOwnLink } = await import('../src/application/mentorRequests.js');
+  const inserted = [];
+  const repo = {
+    linksFor: async () => [],
+    listAbbrevs: async () => [{ service_id: 2, abbrev: 'mock' }],
+    takenSlugs: async () => new Set(['ana-lopez', 'ana-lopez-mock']),
+    insertLinks: async (rows) => inserted.push(...rows),
+  };
+  const person = { email: 'Ana@x.com', userId: 7, firstName: 'Ana', lastName: 'López' };
+  assert.equal(await reserveOwnLink({ repo, person, service: { service_id: 3 }, profile: { slug: 'ana-lopez-m', service_ids: [3] } }), 'ana-lopez-m');
+  assert.equal(inserted.length, 0);
+  assert.equal(await reserveOwnLink({ repo, person, service: { service_id: 2, name: 'Mock' }, profile: { slug: 'ana-lopez', service_ids: [1, 2] } }), 'ana-lopez-mock-2');
+  assert.deepEqual(inserted, [{ email: 'ana@x.com', user_id: 7, service_id: 2, slug: 'ana-lopez-mock-2' }]);
+});
+
+test('aprobar un enlace propio: separa el servicio en una agenda nueva, o solo cambia el enlace si la agenda es suya', async () => {
+  const { approveOwnLink } = await import('../src/application/mentorRequests.js');
+  const { buildMentorProfilePayload } = await import('../src/integrations/fourGeeks/mentorship.js');
+  const calls = [];
+  const deps = {
+    academyId: '6',
+    link: (slug) => `https://panel.ejemplo.com/reservar/${slug}`,
+    buildPayload: buildMentorProfilePayload,
+    create: async (payload) => calls.push(['crear', payload.slug, payload.services, payload.booking_url, payload.price_per_hour, payload.syllabus]),
+    update: async (id, changes) => calls.push(['cambiar', id, changes]),
+  };
+  const request = { service_id: 2, user_id: 7, email: 'ana@x.com', slug: 'ana-lopez-mock' };
+  const shared = { id: 10, slug: 'ana-lopez', services: [{ id: 1 }, { id: 2 }, { id: 3 }], syllabus: [{ id: 40 }], price_per_hour: 20 };
+  assert.equal(await approveOwnLink({ request, oldProfile: shared, ...deps }), 'separada');
+  assert.deepEqual(calls, [
+    ['crear', 'ana-lopez-mock', [2], 'https://panel.ejemplo.com/reservar/ana-lopez-mock', 20, [40]],
+    ['cambiar', 10, { services: [1, 3] }],
+  ]);
+  calls.length = 0;
+  const alone = { id: 11, slug: 'ana-lopez-m', services: [2], price_per_hour: 20 };
+  assert.equal(await approveOwnLink({ request: { ...request, slug: 'ana-lopez-m' }, oldProfile: alone, ...deps }), 'enlace');
+  assert.deepEqual(calls, [['cambiar', 11, { booking_url: 'https://panel.ejemplo.com/reservar/ana-lopez-m' }]]);
+});

@@ -39,7 +39,7 @@ export default async function MyServicesPage({ searchParams }) {
         <div className="eyebrow">Como mentor</div>
         <h1 className="page-title">Mis servicios.</h1>
         <p className="page-subtitle">
-          En qué tipos de mentoría estás activo y tu enlace para cada uno. Si quieres dar un servicio nuevo o volver a activar uno, envía una solicitud y el equipo académico la revisa.
+          En qué tipos de mentoría estás activo y tu enlace para cada uno. Si quieres dar un servicio nuevo, volver a activar uno o tener un enlace propio para un servicio, envía una solicitud y el equipo académico la revisa.
         </p>
       </header>
 
@@ -88,9 +88,12 @@ export default async function MyServicesPage({ searchParams }) {
                         </div>
                       </td>
                       <td>
-                        <span className={TONE_CLASS[status.tone]}>{row.pending ? 'Solicitud pendiente' : status.label}</span>
+                        <span className={TONE_CLASS[status.tone]}>{row.pending && row.pendingKind !== 'enlace' ? 'Solicitud pendiente' : status.label}</span>
                         {(row.pending || row.status !== 'NONE') && (
-                          <div className="cell-hint">{row.pending ? 'El equipo académico la está revisando.' : status.hint}</div>
+                          <div className="cell-hint">
+                            {row.pendingKind === 'enlace' ? 'Pediste un enlace propio: el equipo académico lo está revisando.'
+                              : row.pending ? 'El equipo académico la está revisando.' : status.hint}
+                          </div>
                         )}
                       </td>
                       <td>
@@ -101,6 +104,8 @@ export default async function MyServicesPage({ searchParams }) {
                           </div>
                         ) : '—'}
                         {link && !working && <div className="cell-hint">Reservado para ti: funcionará cuando se active.</div>}
+                        {working && row.linkReason === 'compartida' && <div className="cell-hint">Este enlace lo comparte con otros servicios tuyos.</div>}
+                        {working && row.linkReason === 'externo' && <div className="cell-hint text-danger">En 4Geeks este enlace todavía lleva a otro sitio (por ejemplo, Calendly), no a esta plataforma.</div>}
                       </td>
                       <td>
                         {working && row.profileId && (
@@ -119,6 +124,13 @@ export default async function MyServicesPage({ searchParams }) {
                               <SubmitButton className="btn-secondary btn-inline" pendingLabel="Desactivando…">Confirmar y desactivar</SubmitButton>
                             </form>
                           </details>
+                        )}
+                        {row.canRequestLink && (
+                          <form action={requestService}>
+                            <input type="hidden" name="serviceId" value={row.service.service_id} />
+                            <input type="hidden" name="kind" value="enlace" />
+                            <SubmitButton className="btn-secondary btn-inline" pendingLabel="Enviando…">Solicitar enlace propio</SubmitButton>
+                          </form>
                         )}
                         {row.canRequest && (
                           <form action={requestService}>

@@ -10,7 +10,7 @@ import { approveRequest, rejectRequest, saveAbbrev } from './actions.js';
 
 export const dynamic = 'force-dynamic';
 
-const KIND = { activar: 'Activar su agenda', nuevo: 'Dar un servicio nuevo' };
+const KIND = { activar: 'Activar su agenda', nuevo: 'Dar un servicio nuevo', enlace: 'Enlace propio' };
 const STATUS = { aprobada: 'pill pill-success', rechazada: 'pill pill-muted', pendiente: 'pill pill-warning' };
 const formatDate = (iso) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: process.env.APP_TIMEZONE || 'Europe/Madrid' }).format(new Date(iso));
 
@@ -38,7 +38,7 @@ export default async function RequestsPage({ searchParams }) {
         <div>
           <div className="eyebrow"><span className="num-badge">02</span>Mentorías</div>
           <h1 className="page-title">Solicitudes de mentores.</h1>
-          <p className="page-subtitle">Pedidos para activar una agenda o dar un servicio nuevo. Al aprobar, la agenda se crea o se activa en 4Geeks con el enlace que ya tenía reservado el mentor.</p>
+          <p className="page-subtitle">Pedidos para activar una agenda, dar un servicio nuevo o tener un enlace propio para un servicio. Al aprobar, la agenda se crea o se activa en 4Geeks con el enlace que ya tenía reservado el mentor.</p>
         </div>
         <div className="header-actions"><Link className="btn-secondary" href="/mentores">Volver a Mentores</Link></div>
       </header>
@@ -84,7 +84,15 @@ export default async function RequestsPage({ searchParams }) {
                       </label>
                     </>
                   )}
-                  <SubmitButton className="btn-primary btn-inline" pendingLabel="Aprobando…">{r.kind === 'activar' ? 'Aprobar y activar' : 'Aprobar y crear agenda'}</SubmitButton>
+                  {r.kind === 'enlace' && (
+                    <p className="cell-hint">
+                      Si su agenda tiene otros servicios, se crea una agenda nueva solo para este (mismo precio y programas) y se saca de la vieja.
+                      Si es solo de este servicio, se cambia su enlace en 4Geeks para que lleve a esta plataforma.
+                    </p>
+                  )}
+                  <SubmitButton className="btn-primary btn-inline" pendingLabel="Aprobando…">
+                    {r.kind === 'activar' ? 'Aprobar y activar' : r.kind === 'enlace' ? 'Aprobar y crear enlace' : 'Aprobar y crear agenda'}
+                  </SubmitButton>
                 </form>
                 <details className="request-reject">
                   <summary className="link-button">Rechazar</summary>
