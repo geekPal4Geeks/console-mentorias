@@ -485,6 +485,10 @@ button.btn-secondary { font: inherit; font-weight: 700; background: none; }
 .time-button.is-preview:hover { background: none; color: var(--primary); }
 
 /* ---------- Panel de staff ---------- */
+.cell-hint.hint-danger, .hint-danger { color: var(--danger); }
+.request-form { margin-top: var(--space-2); }
+.btn-request { font: inherit; font-size: 14px; font-weight: 600; color: var(--foreground); background: var(--surface); border: 1px solid var(--muted-foreground); border-radius: var(--radius-field); padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+.btn-request:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
 .copy-button { font: inherit; font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-soft); border: none; border-radius: var(--radius-full); padding: 4px 12px; cursor: pointer; white-space: nowrap; }
 .copy-button:hover { filter: brightness(0.97); }
 .copy-cell { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); word-break: break-all; }

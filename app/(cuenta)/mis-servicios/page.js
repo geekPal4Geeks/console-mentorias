@@ -112,8 +112,8 @@ export default async function MyServicesPage({ searchParams }) {
                           </div>
                         ) : '—'}
                         {link && !working && <div className="cell-hint">Reservado para ti: funcionará cuando se active.</div>}
-                        {working && row.linkReason === 'compartida' && <div className="cell-hint">Este enlace lo comparte con otros servicios tuyos.</div>}
-                        {working && row.linkReason === 'externo' && <div className="cell-hint text-danger">En 4Geeks este enlace todavía lleva a otro sitio (por ejemplo, Calendly), no a esta plataforma.</div>}
+                        {working && row.linkReason === 'compartida' && <div className="cell-hint hint-danger">Este enlace lo comparte con otros servicios tuyos.</div>}
+                        {working && row.linkReason === 'externo' && <div className="cell-hint hint-danger">En 4Geeks este enlace todavía lleva a otro sitio (por ejemplo, Calendly), no a esta plataforma.</div>}
                       </td>
                       <td>
                         {working && row.profileId && (
@@ -134,16 +134,16 @@ export default async function MyServicesPage({ searchParams }) {
                           </details>
                         )}
                         {row.canRequestLink && (
-                          <form action={requestService}>
+                          <form action={requestService} className="request-form">
                             <input type="hidden" name="serviceId" value={row.service.service_id} />
                             <input type="hidden" name="kind" value="enlace" />
-                            <SubmitButton className="btn-secondary btn-inline" pendingLabel="Enviando…">Solicitar enlace propio</SubmitButton>
+                            <SubmitButton className="btn-request" pendingLabel="Enviando…">Solicitar enlace propio</SubmitButton>
                           </form>
                         )}
                         {row.canRequest && (
-                          <form action={requestService}>
+                          <form action={requestService} className="request-form">
                             <input type="hidden" name="serviceId" value={row.service.service_id} />
-                            <SubmitButton className="btn-secondary btn-inline" pendingLabel="Enviando…">
+                            <SubmitButton className="btn-request" pendingLabel="Enviando…">
                               {row.kind === 'activar' ? 'Solicitar activar' : 'Solicitar dar este servicio'}
                             </SubmitButton>
                           </form>
