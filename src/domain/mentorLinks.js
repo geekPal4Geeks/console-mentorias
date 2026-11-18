@@ -1,5 +1,5 @@
 // Enlaces de mentoría reservados por persona y servicio (nombre-apellido-abrev) y estado de cada servicio.
-import { normalizeSlug } from './booking.js';
+import { normalizeSlug, bookingLink, isLocalAppUrl } from './booking.js';
 
 const STOP = new Set(['de', 'del', 'la', 'el', 'y', 'con', 'en', 'para', 'a', 'the', 'of', 'and', 'with', 'for']);
 
@@ -65,6 +65,8 @@ export function serviceStatuses({ services, profiles, links, requests, bookingBa
     const shared = Boolean(profile) && (profile.service_ids ?? []).length > 1;
     const external = Boolean(profile && base && profile.booking_url && !String(profile.booking_url).toLowerCase().startsWith(base));
     const linkReason = shared ? 'compartida' : external ? 'externo' : null;
+    // Al activar una agenda de un solo servicio, su enlace pasa a esta plataforma (ver activationChanges).
+    const fixedOnActivate = external && !shared;
     return {
       service,
       status: SERVICE_STATUS[status] ? status : 'INNACTIVE',
@@ -76,8 +78,24 @@ export function serviceStatuses({ services, profiles, links, requests, bookingBa
       kind: profile ? 'activar' : 'nuevo',
       canRequestLink: working && !pending && Boolean(linkReason),
       linkReason,
+      shared,
+      external,
+      fixedOnActivate,
     };
   });
+}
+
+/**
+ * Cambios para activar una agenda en 4Geeks. Si es de un solo servicio y su enlace lleva a otro sitio
+ * (por ejemplo, Calendly), también pasa a esta plataforma. Desde una copia local no se toca el enlace.
+ */
+export function activationChanges({ profile, appUrl }) {
+  const changes = { status: 'ACTIVE' };
+  if (!profile?.booking_url || !profile.slug || !appUrl || isLocalAppUrl(appUrl)) return changes;
+  const base = String(appUrl).replace(/\/$/, '').toLowerCase();
+  const single = (profile.service_ids ?? []).length <= 1;
+  if (single && !String(profile.booking_url).toLowerCase().startsWith(base)) changes.booking_url = bookingLink(appUrl, profile.slug);
+  return changes;
 }
 
 /** Una solicitud sin sede la ve cualquier staff; con sede, solo quien tiene esa sede. */

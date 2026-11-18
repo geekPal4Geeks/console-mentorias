@@ -5,8 +5,8 @@ import { getSession } from '../../../../src/session.js';
 import { staffAcademies } from '../../../../src/web/staffAccess.js';
 import { apiUrl, appUrl, optionalUser } from '../../../../src/web/currentUser.js';
 import { bookingLink, isLocalAppUrl } from '../../../../src/domain/booking.js';
-import { cleanAbbrev } from '../../../../src/domain/mentorLinks.js';
-import { buildMentorProfilePayload, createMentorProfile, getMentorProfile, updateMentorProfile, updateMentorStatus } from '../../../../src/integrations/fourGeeks/mentorship.js';
+import { cleanAbbrev, activationChanges } from '../../../../src/domain/mentorLinks.js';
+import { buildMentorProfilePayload, createMentorProfile, getMentorProfile, updateMentorProfile } from '../../../../src/integrations/fourGeeks/mentorship.js';
 import { approveOwnLink } from '../../../../src/application/mentorRequests.js';
 import { createMentorRequestRepositoryFromEnv } from '../../../../src/integrations/mentorRequestRepository.js';
 import { createSlackClient } from '../../../../src/integrations/slackClient.js';
@@ -73,7 +73,9 @@ export async function approveRequest(formData) {
       const profiles = await repo.profilesFor({ userId: request.user_id, email: request.email });
       const profile = profiles.find((p) => (p.service_ids ?? []).includes(Number(request.service_id)));
       if (!profile) throw new Error('No encontramos la agenda que hay que activar. Revisa el perfil en 4Geeks.');
-      await updateMentorStatus({ apiUrl: apiUrl(), token: session.token, academyId: String(profile.academy_id), mentorId: profile.id, status: 'ACTIVE' });
+      const changes = activationChanges({ profile, appUrl: appUrl() });
+      await updateMentorProfile({ apiUrl: apiUrl(), token: session.token, academyId: String(profile.academy_id), mentorId: profile.id, changes });
+      if (changes.booking_url) linkMode = changes.booking_url;
       await syncAcademyMentors(profile.academy_id);
     } else {
       if (!Number.isFinite(pricePerHour)) throw new Error('Indica el precio por hora.');
@@ -100,7 +102,8 @@ export async function approveRequest(formData) {
       ? `:white_check_mark: Ya tienes un enlace propio para *${request.service_name}*: ${link}\nEs una agenda nueva: carga tus horarios para ese servicio en ${appUrl()}/mi-agenda para empezar a recibir reservas.`
       : `:white_check_mark: Tu enlace de *${request.service_name}* ahora lleva a la plataforma: ${link}\nTus horarios no cambian.`);
   } else {
-    await tellMentor(request.email, `:white_check_mark: Tu solicitud para *${request.service_name}* fue aprobada. Carga tus horarios en ${appUrl()}/mi-agenda para empezar a recibir reservas.`);
+    const newLink = request.kind === 'activar' && linkMode ? `\nTu enlace ahora lleva a la plataforma: ${linkMode}` : '';
+    await tellMentor(request.email, `:white_check_mark: Tu solicitud para *${request.service_name}* fue aprobada.${newLink}\nCarga tus horarios en ${appUrl()}/mi-agenda para empezar a recibir reservas.`);
   }
   redirect(`${BACK}?aprobada=1`);
 }

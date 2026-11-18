@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { suggestAbbrev, cleanAbbrev, personSlug, uniqueSlug, serviceStatuses, requestInScope, pendingInScope } from '../src/domain/mentorLinks.js';
+import { suggestAbbrev, cleanAbbrev, personSlug, uniqueSlug, serviceStatuses, requestInScope, pendingInScope, activationChanges } from '../src/domain/mentorLinks.js';
 
 test('abreviatura sugerida por iniciales', () => {
   assert.equal(suggestAbbrev('Mentoría técnica'), 'mt');
@@ -132,4 +132,28 @@ test('solicitudes pendientes según las sedes del staff', () => {
   assert.equal(pendingInScope(requests, [9]), 2);
   assert.equal(pendingInScope([], [6]), 0);
   assert.equal(requestInScope({ academy_id: 9 }, [6]), false);
+});
+
+test('avisos del enlace: compartido y que lleva a otro sitio pueden darse a la vez, también en una agenda inactiva', () => {
+  const services = [{ service_id: 1 }, { service_id: 2 }, { service_id: 3 }];
+  const profiles = [
+    { id: 10, slug: 'ana', bc_status: 'ACTIVE', service_ids: [1, 2], booking_url: 'https://calendly.com/ana' },
+    { id: 11, slug: 'ana-c', bc_status: 'INNACTIVE', service_ids: [3], booking_url: 'https://calendly.com/ana-c' },
+  ];
+  const rows = serviceStatuses({ services, profiles, links: [], requests: [], bookingBase: 'https://panel.ejemplo.com' });
+  assert.deepEqual(rows.map((r) => [r.shared, r.external, r.fixedOnActivate]), [
+    [true, true, false],
+    [true, true, false],
+    [false, true, true],
+  ]);
+});
+
+test('activar una agenda de un solo servicio también pasa su enlace a la plataforma', () => {
+  const app = 'https://panel.ejemplo.com';
+  assert.deepEqual(activationChanges({ profile: { slug: 'ana-c', service_ids: [3], booking_url: 'https://calendly.com/ana' }, appUrl: app }),
+    { status: 'ACTIVE', booking_url: 'https://panel.ejemplo.com/reservar/ana-c' });
+  // Ya lleva a la plataforma, la comparte con otros servicios o se aprueba desde una copia local: solo se activa.
+  assert.deepEqual(activationChanges({ profile: { slug: 'ana-c', service_ids: [3], booking_url: 'https://panel.ejemplo.com/reservar/ana-c' }, appUrl: app }), { status: 'ACTIVE' });
+  assert.deepEqual(activationChanges({ profile: { slug: 'ana', service_ids: [1, 2], booking_url: 'https://calendly.com/ana' }, appUrl: app }), { status: 'ACTIVE' });
+  assert.deepEqual(activationChanges({ profile: { slug: 'ana-c', service_ids: [3], booking_url: 'https://calendly.com/ana' }, appUrl: 'http://localhost:3000' }), { status: 'ACTIVE' });
 });

@@ -112,8 +112,13 @@ export default async function MyServicesPage({ searchParams }) {
                           </div>
                         ) : '—'}
                         {link && !working && <div className="cell-hint">Reservado para ti: funcionará cuando se active.</div>}
-                        {working && row.linkReason === 'compartida' && <div className="cell-hint hint-danger">Este enlace lo comparte con otros servicios tuyos.</div>}
-                        {working && row.linkReason === 'externo' && <div className="cell-hint hint-danger">En 4Geeks este enlace todavía lleva a otro sitio (por ejemplo, Calendly), no a esta plataforma.</div>}
+                        {row.external && (
+                          <div className="cell-hint hint-danger">
+                            En 4Geeks este enlace todavía lleva a otro sitio (por ejemplo, Calendly), no a esta plataforma.
+                            {!working && row.fixedOnActivate && ' Al activar el servicio pasará a llevar aquí.'}
+                          </div>
+                        )}
+                        {working && row.shared && <div className="cell-hint hint-danger">Este enlace lo comparte con otros servicios tuyos.</div>}
                       </td>
                       <td>
                         {working && row.profileId && (
