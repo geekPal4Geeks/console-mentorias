@@ -31,6 +31,22 @@ export function createMentorshipRepository(supabase) {
     async upsertBookingTypes(rows) {
       await upsertInChunks(supabase, 'booking_types', rows, 'mentor_id,service_id', 'upsertBookingTypes');
     },
+    /** Tipos de mentoría de esos mentores con su marca in_4geeks (falla si falta la migración 0026). */
+    async listBookingTypeFlags(mentorIds) {
+      const rows = [];
+      for (let i = 0; i < mentorIds.length; i += 200) {
+        const { data, error } = await supabase.from('booking_types').select('id, mentor_id, service_id, in_4geeks').in('mentor_id', mentorIds.slice(i, i + 200));
+        if (error) throw new Error(error.message);
+        rows.push(...data);
+      }
+      return rows;
+    },
+    async setBookingTypesIn4Geeks(ids, value) {
+      for (let i = 0; i < ids.length; i += 200) {
+        const { error } = await supabase.from('booking_types').update({ in_4geeks: value }).in('id', ids.slice(i, i + 200));
+        if (error) throw new Error(error.message);
+      }
+    },
     async upsertSessions(rows) {
       await upsertInChunks(supabase, 'mentorship_sessions', rows, 'id', 'upsertSessions');
     },

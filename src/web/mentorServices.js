@@ -3,6 +3,7 @@ import { createMentorRequestRepositoryFromEnv } from '../integrations/mentorRequ
 import { ensureLinks } from '../application/mentorRequests.js';
 import { serviceStatuses } from '../domain/mentorLinks.js';
 import { parseAcademyIds } from '../domain/academies.js';
+import { appUrl } from './currentUser.js';
 
 /**
  * `eligible`: tiene algún perfil de mentor o está en el directorio de mentores de Notion.
@@ -32,5 +33,5 @@ export async function loadMentorServices(user, { reserve = true } = {}) {
     reserve ? ensureLinks({ repo, person, services: mine, profiles }) : repo.linksFor(email),
     repo.pendingRequestsFor(email),
   ]);
-  return { eligible, repo, person, profiles, services: mine, sedes, rows: serviceStatuses({ services: mine, profiles, links, requests }) };
+  return { eligible, repo, person, profiles, services: mine, sedes, rows: serviceStatuses({ services: mine, profiles, links, requests, bookingBase: appUrl() }) };
 }

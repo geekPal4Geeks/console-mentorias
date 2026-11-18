@@ -10,7 +10,7 @@ export function createStudentRepositoryFromEnv() {
 }
 
 const OPEN_COHORT_STATUSES = ['Prework', 'Active', 'Final Project'];
-const STUDENT_LIST_COLUMNS = 'id, user_id, name, email, cohort_id, educational_status, prework_status, absences, projects_undelivered, late_payment, alerts, slack_id';
+const STUDENT_LIST_COLUMNS = 'id, user_id, name, email, cohort_id, educational_status, prework_status, absences, projects_undelivered, projects_pending_mandatory, projects_pending_optional, projects_pending_at, late_payment, alerts, slack_id';
 function check(result, operation) {
   if (result.error) throw new Error(`[${operation}] ${result.error.message}`);
   return result.data;
@@ -179,6 +179,21 @@ export function createStudentRepository(supabase) {
         await supabase.from('cohorts').update({ projects_to_review: total, projects_to_review_at: atIso }).eq('id', cohortId),
         'saveProjectsToReview',
       );
+    },
+    /**
+     * Proyectos sin entregar de cada alumno activo de una cohorte (obligatorios y opcionales), según 4Geeks.
+     * `debts`: Map userId → { mandatory, optional }. Se actualiza la fila del alumno en esa cohorte.
+     */
+    async saveProjectDebts(cohortId, debts, atIso) {
+      const rows = [...debts.entries()];
+      for (let i = 0; i < rows.length; i += 10) {
+        await Promise.all(rows.slice(i, i + 10).map(async ([userId, d]) => check(
+          await supabase.from('students')
+            .update({ projects_pending_mandatory: d.mandatory, projects_pending_optional: d.optional, projects_pending_at: atIso })
+            .eq('cohort_id', cohortId).eq('user_id', userId),
+          'saveProjectDebts',
+        )));
+      }
     },
     /** Módulo y día de la cohorte según 4Geeks. */
     async saveCohortProgress(cohortId, { currentModule, currentDay, moduleName = null }) {

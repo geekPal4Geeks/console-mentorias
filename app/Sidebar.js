@@ -5,7 +5,7 @@ import { SidebarToggle } from './ui/AppShell.js';
 // Barra lateral del staff. Se usa en el panel y, para el staff, también en Mi agenda y Mis reservas.
 const badge = (n) => String(n).padStart(2, '0');
 
-export default function Sidebar({ user, role, isMentor, canSeeStudents, viewingAs = false }) {
+export default function Sidebar({ user, role, isMentor, canSeeStudents, viewingAs = false, pendingRequests = 0 }) {
   return (
     <aside className="sidebar">
       <div className="sidebar-top">
@@ -29,7 +29,13 @@ export default function Sidebar({ user, role, isMentor, canSeeStudents, viewingA
           <div className="nav-group-title"><span className="num-badge">{badge(canSeeStudents ? 2 : 1)}</span>Mentorías</div>
           <NavLink href="/">Resumen de sesiones</NavLink>
           <NavLink href="/reservas">Reservas</NavLink>
-          <NavLink href="/mentores">Mentores</NavLink>
+          <NavLink href="/mentores" exclude={['/mentores/solicitudes']}>Mentores</NavLink>
+          <NavLink href="/mentores/solicitudes">
+            <span>Solicitudes</span>
+            {pendingRequests > 0 && (
+              <span className="count-badge" aria-label={`${pendingRequests} por aprobar`}>{pendingRequests}</span>
+            )}
+          </NavLink>
           <NavLink href="/liquidacion">Liquidación</NavLink>
           {!canSeeStudents && <NavLink href="/nps">NPS</NavLink>}
           {!isMentor && <NavLink href="/guia">Guía de mentorías</NavLink>}

@@ -4,7 +4,7 @@ import { requireStudentAccess, studentAcademyIds } from '../../../../src/web/stu
 import { formatDateTime } from '../../../../src/web/currentUser.js';
 import { viewerTimezone } from '../../../../src/web/timezone.js';
 import { createStudentRepositoryFromEnv } from '../../../../src/integrations/studentRepository.js';
-import { skillReview, bookingStatusView, cohortStatusLabel } from '../../../../src/domain/studentView.js';
+import { skillReview, bookingStatusView, cohortStatusLabel, hasDebtSplit } from '../../../../src/domain/studentView.js';
 import { EducationalStatus } from '../../StudentBits.js';
 import { mockResultLabel } from '../../../../src/domain/feedback.js';
 import { SKILLS } from '../../../../src/domain/studentView.js';
@@ -115,8 +115,9 @@ export default async function StudentPage({ params, searchParams }) {
           <div className="kpi-note">registradas en la cohorte</div>
         </article>
         <article className="kpi">
-          <div className="kpi-label"><span className="dot dot-danger" />Proyectos sin entregar</div>
-          <div className="kpi-value">{student.projects_undelivered ?? '—'}</div>
+          <div className="kpi-label"><span className="dot dot-danger" />{hasDebtSplit(student) ? 'Obligatorios sin entregar' : 'Proyectos sin entregar'}</div>
+          <div className="kpi-value">{hasDebtSplit(student) ? student.projects_pending_mandatory : (student.projects_undelivered ?? '—')}</div>
+          {hasDebtSplit(student) && <div className="kpi-note">y {student.projects_pending_optional} opcionales sin entregar</div>}
           <div className="kpi-note">{student.cohort?.current_project ? `proyecto actual: ${student.cohort.current_project}` : 'según el último cierre'}</div>
         </article>
       </section>

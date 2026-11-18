@@ -17,13 +17,13 @@ export function createMentorRequestRepository(supabase) {
     /** Servicios conocidos (los que usa algún perfil de mentor), uno por id, con la sede a la que pertenecen. */
     async listServices() {
       const rows = check(
-        await supabase.from('booking_types').select('service_id, service_slug, name, duration_minutes, mentor:mentors(academy_id)').order('name'),
+        await supabase.from('booking_types').select('*, mentor:mentors(academy_id)').order('name'),
         'listServices',
-      );
+      ).filter((t) => t.in_4geeks !== false);
       const seen = new Set();
       return rows
         .filter((r) => (seen.has(r.service_id) ? false : seen.add(r.service_id)))
-        .map(({ mentor, ...r }) => ({ ...r, academy_id: mentor?.academy_id != null ? Number(mentor.academy_id) : null }));
+        .map(({ mentor, service_id, service_slug, name, duration_minutes }) => ({ service_id, service_slug, name, duration_minutes, academy_id: mentor?.academy_id != null ? Number(mentor.academy_id) : null }));
     },
     async listAbbrevs() {
       return check(await supabase.from('service_abbreviations').select('service_id, abbrev'), 'listAbbrevs');
@@ -42,14 +42,14 @@ export function createMentorRequestRepository(supabase) {
       if (!filters.length) return [];
       const wanted = String(email || '').toLowerCase();
       const mentors = check(
-        await supabase.from('mentors').select('id, slug, email, user_id, academy_id, active, bc_status').or(filters.join(',')),
+        await supabase.from('mentors').select('id, slug, email, user_id, academy_id, active, bc_status, booking_url').or(filters.join(',')),
         'profilesFor',
       ).filter((m) => (userId && m.user_id === Number(userId)) || (wanted && String(m.email || '').toLowerCase() === wanted));
       if (!mentors.length) return [];
       const types = check(
-        await supabase.from('booking_types').select('mentor_id, service_id').in('mentor_id', mentors.map((m) => m.id)),
+        await supabase.from('booking_types').select('*').in('mentor_id', mentors.map((m) => m.id)),
         'profilesFor.types',
-      );
+      ).filter((t) => t.in_4geeks !== false);
       return mentors.map((m) => ({ ...m, service_ids: types.filter((t) => t.mentor_id === m.id).map((t) => t.service_id) }));
     },
     /** Ficha del directorio de mentores de Notion (o null). */

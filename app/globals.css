@@ -110,6 +110,8 @@ a { color: inherit; text-decoration: none; }
 .nav-item { display: flex; align-items: center; justify-content: space-between; padding: 10px var(--space-3); border-radius: var(--radius-field); font-weight: 600; }
 .nav-item:hover { background: var(--surface-2); }
 .nav-item[aria-current="page"] { background: var(--primary-soft); color: var(--primary); }
+/* Contador de pendientes en el menú */
+.count-badge { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--primary); color: var(--on-primary); font-size: 12px; font-weight: 800; text-align: center; }
 .nav-item[aria-disabled="true"] { color: var(--muted-foreground); pointer-events: none; }
 
 /* Badge numerado amarillo */
@@ -395,6 +397,11 @@ button:disabled, .btn-primary[aria-busy="true"] { opacity: 0.6; cursor: progress
 .btn-danger:hover { filter: brightness(1.08); }
 .btn-outline { display: block; text-align: center; font-weight: 700; color: var(--foreground); border: 1px solid var(--border); border-radius: var(--radius-full); padding: 13px; }
 .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+.btn-outline[aria-busy="true"] { opacity: 0.7; cursor: progress; pointer-events: none; }
+/* Rueda de carga para botones y enlaces que esperan (por ejemplo, "Entrar con GitHub"). */
+.spinner { display: inline-block; width: 1em; height: 1em; margin-right: var(--space-2); vertical-align: -0.15em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 button.btn-secondary { font: inherit; font-weight: 700; background: none; }
 .link-danger { color: var(--danger); }
 .icon-button { font: inherit; font-size: 18px; line-height: 1; width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--radius-full); border: 1px solid var(--border); background: none; color: var(--muted-foreground); cursor: pointer; }
@@ -478,6 +485,10 @@ button.btn-secondary { font: inherit; font-weight: 700; background: none; }
 .time-button.is-preview:hover { background: none; color: var(--primary); }
 
 /* ---------- Panel de staff ---------- */
+.cell-hint.hint-danger, .hint-danger { color: var(--danger); }
+.request-form { margin-top: var(--space-2); }
+.btn-request { font: inherit; font-size: 14px; font-weight: 600; color: var(--foreground); background: var(--surface); border: 1px solid var(--muted-foreground); border-radius: var(--radius-field); padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+.btn-request:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
 .copy-button { font: inherit; font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-soft); border: none; border-radius: var(--radius-full); padding: 4px 12px; cursor: pointer; white-space: nowrap; }
 .copy-button:hover { filter: brightness(0.97); }
 .copy-cell { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); word-break: break-all; }
@@ -628,6 +639,14 @@ button.btn-secondary { font: inherit; font-weight: 700; background: none; }
 .mini-steps strong { color: var(--foreground); }
 
 /* ---------- Guía de mentorías ---------- */
+.video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
+.video-guide { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.video-guide video { width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-field); border: 1px solid var(--border); background: #0b1020; }
+.video-guide figcaption { display: flex; flex-wrap: wrap; gap: 4px var(--space-2); align-items: baseline; }
+.video-guide figcaption .cell-hint { flex-basis: 100%; }
+.video-details summary { cursor: pointer; }
+.video-details[open] summary { margin-bottom: var(--space-3); }
+.video-details .video-guide { max-width: 720px; }
 .guide-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .guide-toc a { font-size: 13px; font-weight: 700; color: var(--muted-foreground); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-full); padding: 6px 14px; }
 .guide-toc a:hover { color: var(--primary); border-color: var(--primary); }

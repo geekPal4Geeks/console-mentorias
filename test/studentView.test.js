@@ -33,7 +33,7 @@ test('el resumen de la cohorte cuenta solo a los que están cursando', () => {
     student({ alerts: ['No comunica'], absences: 3 }),
     student({ educational_status: 'Dropped', absences: 9, late_payment: true }),
   ]);
-  assert.deepEqual(summary, { total: 3, active: 2, withAlerts: 1, absences: 5, undelivered: 1 });
+  assert.deepEqual(summary, { total: 3, active: 2, withAlerts: 1, absences: 5, undelivered: 1, debt: null });
 });
 
 test('en el listado van primero los que cursan y necesitan atención, al final los que ya no están', () => {

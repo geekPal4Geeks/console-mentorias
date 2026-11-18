@@ -40,6 +40,38 @@ export function toBookingTypeRows(mentor) {
     }));
 }
 
+/**
+ * Tipos de mentoría guardados que ya no están (o vuelven a estar) en la agenda de 4Geeks de su mentor.
+ * `mentors`: los que trajo la sincronización; `stored`: [{ id, mentor_id, service_id, in_4geeks }].
+ * Solo mira los mentores sincronizados. Devuelve { removed: [ids], restored: [ids] }.
+ */
+export function bookingTypeChanges(mentors, stored) {
+  const current = new Map(mentors.map((m) => [m.id, new Set(toBookingTypeRows(m).map((r) => r.service_id))]));
+  const removed = [];
+  const restored = [];
+  for (const row of stored) {
+    const services = current.get(row.mentor_id);
+    if (!services) continue;
+    const present = services.has(row.service_id);
+    if (!present && row.in_4geeks !== false) removed.push(row.id);
+    if (present && row.in_4geeks === false) restored.push(row.id);
+  }
+  return { removed, restored };
+}
+
+/** Aplica bookingTypeChanges. Si la columna todavía no existe (falta la migración 0026), solo lo anota. */
+async function markBookingTypes(repo, mentors, log = () => {}) {
+  if (!repo.listBookingTypeFlags) return;
+  try {
+    const { removed, restored } = bookingTypeChanges(mentors, await repo.listBookingTypeFlags(mentors.map((m) => m.id)));
+    await repo.setBookingTypesIn4Geeks(removed, false);
+    await repo.setBookingTypesIn4Geeks(restored, true);
+    if (removed.length || restored.length) log(`Tipos de mentoría: ${removed.length} ya no están en 4Geeks, ${restored.length} volvieron.`);
+  } catch (error) {
+    log(`Tipos de mentoría: no se pudo marcar los que ya no están en 4Geeks (${error.message}).`);
+  }
+}
+
 // `booking_id` no se toca: lo asigna la conciliación.
 export function toSessionRow(session, syncedAt) {
   return {
@@ -78,6 +110,7 @@ export async function syncAcademy({ client, repo, academyId, now, lookbackDays =
 
   await repo.upsertMentors(mentors.map((mentor) => toMentorRow(mentor, academyId, syncedAt)));
   await repo.upsertBookingTypes(mentors.flatMap(toBookingTypeRows));
+  await markBookingTypes(repo, mentors, log);
 
   let totalSessions = 0;
   const failures = [];
@@ -108,5 +141,6 @@ export async function syncMentorsOnly({ client, repo, academyId, now }) {
   const mentors = await client.listMentors();
   await repo.upsertMentors(mentors.map((mentor) => toMentorRow(mentor, academyId, syncedAt)));
   await repo.upsertBookingTypes(mentors.flatMap(toBookingTypeRows));
+  await markBookingTypes(repo, mentors);
   return mentors.length;
 }

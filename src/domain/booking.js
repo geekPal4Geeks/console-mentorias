@@ -130,6 +130,21 @@ export function bookingLink(appUrl, slug) {
   return `${String(appUrl).replace(/\/$/, '')}/reservar/${encodeURIComponent(String(slug).trim())}`;
 }
 
+/**
+ * ¿La dirección de la app es local (localhost, 127.0.0.1, una red de la casa…)? Desde ahí no se deben
+ * escribir enlaces en 4Geeks: los alumnos no podrían abrirlos.
+ */
+export function isLocalAppUrl(appUrl) {
+  let host;
+  try {
+    host = new URL(String(appUrl)).hostname.toLowerCase();
+  } catch {
+    return true;
+  }
+  return host === 'localhost' || host.endsWith('.localhost') || host === '0.0.0.0' || host === '[::1]' || host === '::1'
+    || /^127\./.test(host) || /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host);
+}
+
 /** Slug válido de 4Geeks: minúsculas, números y guiones. */
 export function normalizeSlug(value) {
   return String(value || '')

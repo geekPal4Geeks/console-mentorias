@@ -44,10 +44,11 @@ export function createBookingRepository(supabase) {
     },
     async listBookingTypes(mentorIds) {
       const ids = Array.isArray(mentorIds) ? mentorIds : [mentorIds];
+      // Sin los que ya no están en la agenda de 4Geeks (in_4geeks false, migración 0026).
       return check(
         await supabase.from('booking_types').select('*').in('mentor_id', ids).order('name'),
         'listBookingTypes',
-      );
+      ).filter((t) => t.in_4geeks !== false);
     },
     /** Sesiones de 4Geeks de esos perfiles de mentor en un rango (para la liquidación). */
     async listSessionsForMentorsBetween(mentorIds, fromIso, toIso) {
@@ -196,7 +197,7 @@ export function createBookingRepository(supabase) {
     },
     /** Servicios que ya usa algún mentor de la academia. */
     async listKnownServices() {
-      const rows = check(await supabase.from('booking_types').select('service_id, name, duration_minutes').order('name'), 'listKnownServices');
+      const rows = check(await supabase.from('booking_types').select('*').order('name'), 'listKnownServices').filter((t) => t.in_4geeks !== false);
       const seen = new Set();
       return rows.filter((r) => (seen.has(r.service_id) ? false : seen.add(r.service_id)));
     },
@@ -208,7 +209,7 @@ export function createBookingRepository(supabase) {
     async listMentorsOverview() {
       const [mentors, types, rules] = await Promise.all([
         check(await supabase.from('mentors').select('id, user_id, name, slug, email, booking_url, active, academy_id').eq('active', true).order('name'), 'listMentorsOverview'),
-        check(await supabase.from('booking_types').select('id, mentor_id, active'), 'listMentorsOverview.types'),
+        check(await supabase.from('booking_types').select('*'), 'listMentorsOverview.types').filter((t) => t.in_4geeks !== false),
         check(await supabase.from('availability_rules').select('booking_type_id'), 'listMentorsOverview.rules'),
       ]);
       const typesWithRules = new Set(rules.map((r) => r.booking_type_id));

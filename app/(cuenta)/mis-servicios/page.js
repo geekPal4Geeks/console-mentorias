@@ -9,6 +9,7 @@ import { publicMentorTemplate } from '../../../src/web/currentUser.js';
 import { requestService, deactivateService } from './actions.js';
 import Link from 'next/link';
 import { academyName } from '../../../src/domain/academies.js';
+import VideoGuide from '../../ui/VideoGuide.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,13 +40,20 @@ export default async function MyServicesPage({ searchParams }) {
         <div className="eyebrow">Como mentor</div>
         <h1 className="page-title">Mis servicios.</h1>
         <p className="page-subtitle">
-          En qué tipos de mentoría estás activo y tu enlace para cada uno. Si quieres dar un servicio nuevo o volver a activar uno, envía una solicitud y el equipo académico la revisa.
+          En qué tipos de mentoría estás activo y tu enlace para cada uno. Si quieres dar un servicio nuevo, volver a activar uno o tener un enlace propio para un servicio, envía una solicitud y el equipo académico la revisa.
         </p>
       </header>
 
       {params?.desactivada && <div className="notice notice-success" role="status">Listo: desactivaste el servicio y ya no recibirás reservas nuevas. Avisamos al equipo académico. Si quieres volver, puedes solicitar activarlo de nuevo.</div>}
       {params?.enviada && <div className="notice notice-success" role="status">Solicitud enviada. Te avisaremos por Slack cuando el equipo académico la revise.</div>}
       {params?.error && <div className="notice" role="alert">{ERRORS[params.error] ?? 'Algo salió mal. Inténtalo de nuevo.'}</div>}
+
+      {eligible && rows.some((r) => r.canRequestLink) && (
+        <details className="card video-details">
+          <summary className="link-button">¿Cómo pedir un enlace propio? Ver el video (1 min)</summary>
+          <VideoGuide video="enlace" />
+        </details>
+      )}
 
       {eligible && sedes.length > 1 && (
         <section className="card filter-bar" aria-label="Sede">
@@ -88,9 +96,12 @@ export default async function MyServicesPage({ searchParams }) {
                         </div>
                       </td>
                       <td>
-                        <span className={TONE_CLASS[status.tone]}>{row.pending ? 'Solicitud pendiente' : status.label}</span>
+                        <span className={TONE_CLASS[status.tone]}>{row.pending && row.pendingKind !== 'enlace' ? 'Solicitud pendiente' : status.label}</span>
                         {(row.pending || row.status !== 'NONE') && (
-                          <div className="cell-hint">{row.pending ? 'El equipo académico la está revisando.' : status.hint}</div>
+                          <div className="cell-hint">
+                            {row.pendingKind === 'enlace' ? 'Pediste un enlace propio: el equipo académico lo está revisando.'
+                              : row.pending ? 'El equipo académico la está revisando.' : status.hint}
+                          </div>
                         )}
                       </td>
                       <td>
@@ -101,6 +112,14 @@ export default async function MyServicesPage({ searchParams }) {
                           </div>
                         ) : '—'}
                         {link && !working && <div className="cell-hint">Reservado para ti: funcionará cuando se active.</div>}
+                        {row.external && (
+                          <div className="cell-hint hint-danger">
+                            En 4Geeks este enlace todavía lleva a otro sitio (por ejemplo, Calendly), no a esta plataforma.
+                            {!working && row.fixedOnActivate && ' Al activar el servicio pasará a llevar aquí.'}
+                            {' '}Tus horarios de Calendly no se pasan solos: cárgalos en <Link className="link" href="/mi-agenda">Mi agenda</Link>.{working && !row.shared && ' Si lo haces antes de pedir el enlace propio, tus alumnos podrán reservar desde el primer momento.'}
+                          </div>
+                        )}
+                        {working && row.shared && !row.external && <div className="cell-hint hint-danger">Este enlace lo comparte con otros servicios tuyos.</div>}
                       </td>
                       <td>
                         {working && row.profileId && (
@@ -120,10 +139,17 @@ export default async function MyServicesPage({ searchParams }) {
                             </form>
                           </details>
                         )}
-                        {row.canRequest && (
-                          <form action={requestService}>
+                        {row.canRequestLink && (
+                          <form action={requestService} className="request-form">
                             <input type="hidden" name="serviceId" value={row.service.service_id} />
-                            <SubmitButton className="btn-secondary btn-inline" pendingLabel="Enviando…">
+                            <input type="hidden" name="kind" value="enlace" />
+                            <SubmitButton className="btn-request" pendingLabel="Enviando…">Solicitar enlace propio</SubmitButton>
+                          </form>
+                        )}
+                        {row.canRequest && (
+                          <form action={requestService} className="request-form">
+                            <input type="hidden" name="serviceId" value={row.service.service_id} />
+                            <SubmitButton className="btn-request" pendingLabel="Enviando…">
                               {row.kind === 'activar' ? 'Solicitar activar' : 'Solicitar dar este servicio'}
                             </SubmitButton>
                           </form>

@@ -182,31 +182,47 @@ export async function createMentorProfile({ apiUrl, token, academyId, payload, f
   return body;
 }
 
-/**
- * Cambia el estado de un perfil de mentor (ACTIVE, UNLISTED, INNACTIVE) como lo hace el admin de 4Geeks:
- * PUT /mentorship/academy/mentor/{id} con estado, slug, precio por hora y servicios. Los tres últimos
- * se leen antes del perfil actual para no cambiarlos.
- */
-export async function updateMentorStatus({ apiUrl, token, academyId, mentorId, status, fetchImpl = fetch }) {
-  const url = `${apiUrl}/mentorship/academy/mentor/${Number(mentorId)}`;
-  const headers = { Authorization: `Token ${token}`, Academy: String(academyId), 'Content-Type': 'application/json' };
-  const current = await fetchImpl(url, { method: 'GET', headers });
-  if (!current.ok) throw new Error(`4Geeks no devolvió el perfil ${mentorId} (${current.status}).`);
-  const profile = await current.json();
-  const response = await fetchImpl(url, {
-    method: 'PUT',
-    headers,
-    body: JSON.stringify({
-      status,
-      slug: profile.slug,
-      price_per_hour: profile.price_per_hour,
-      services: (profile.services ?? []).map((s) => (typeof s === 'object' ? s.id : s)),
-    }),
+/** Perfil de mentor tal como lo devuelve 4Geeks (GET /mentorship/academy/mentor/{id}). */
+export async function getMentorProfile({ apiUrl, token, academyId, mentorId, fetchImpl = fetch }) {
+  const response = await fetchImpl(`${apiUrl}/mentorship/academy/mentor/${Number(mentorId)}`, {
+    method: 'GET',
+    headers: { Authorization: `Token ${token}`, Academy: String(academyId) },
   });
-  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(`4Geeks no devolvió el perfil ${mentorId} (${response.status}).`);
+  return response.json();
+}
+
+/** Ids de los servicios o programas de un perfil (4Geeks los puede mandar como objetos o como ids). */
+export const idsOf = (list) => (list ?? []).map((item) => Number(typeof item === 'object' && item !== null ? item.id : item)).filter(Boolean);
+
+/**
+ * Cambia campos de un perfil de mentor como lo hace el admin de 4Geeks: PUT /mentorship/academy/mentor/{id}
+ * con estado, slug, precio por hora y servicios. Lo que no se pasa en `changes` se lee antes del perfil
+ * actual para no cambiarlo. `changes`: { status, booking_url, services: [ids] }.
+ */
+export async function updateMentorProfile({ apiUrl, token, academyId, mentorId, changes, fetchImpl = fetch }) {
+  const profile = await getMentorProfile({ apiUrl, token, academyId, mentorId, fetchImpl });
+  const body = {
+    status: profile.status,
+    slug: profile.slug,
+    price_per_hour: profile.price_per_hour,
+    services: idsOf(profile.services),
+    ...changes,
+  };
+  const response = await fetchImpl(`${apiUrl}/mentorship/academy/mentor/${Number(mentorId)}`, {
+    method: 'PUT',
+    headers: { Authorization: `Token ${token}`, Academy: String(academyId), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = body?.detail || body?.details || body?.status || body?.non_field_errors || body;
-    throw new Error(`4Geeks no cambió el estado del perfil (${response.status}): ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`);
+    const detail = result?.detail || result?.details || result?.status || result?.non_field_errors || result;
+    throw new Error(`4Geeks no cambió el perfil (${response.status}): ${typeof detail === 'string' ? detail : JSON.stringify(detail)}`);
   }
-  return body;
+  return result;
+}
+
+/** Cambia el estado de un perfil de mentor (ACTIVE, UNLISTED, INNACTIVE) sin tocar lo demás. */
+export async function updateMentorStatus({ apiUrl, token, academyId, mentorId, status, fetchImpl = fetch }) {
+  return updateMentorProfile({ apiUrl, token, academyId, mentorId, changes: { status }, fetchImpl });
 }
