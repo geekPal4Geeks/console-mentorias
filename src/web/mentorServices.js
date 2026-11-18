@@ -1,7 +1,8 @@
 // Servicios de mentoría de una persona: estado de cada uno y su enlace reservado. Solo servidor.
 import { createMentorRequestRepositoryFromEnv } from '../integrations/mentorRequestRepository.js';
 import { ensureLinks } from '../application/mentorRequests.js';
-import { serviceStatuses } from '../domain/mentorLinks.js';
+import { serviceStatuses, servicesWithHours } from '../domain/mentorLinks.js';
+import { createBookingRepositoryFromEnv } from '../integrations/bookingRepository.js';
 import { parseAcademyIds } from '../domain/academies.js';
 import { appUrl } from './currentUser.js';
 
@@ -29,9 +30,22 @@ export async function loadMentorServices(user, { reserve = true } = {}) {
   const mine = sedes.length ? services.filter((s) => s.academy_id == null || sedes.includes(s.academy_id)) : services;
 
   const person = { email, userId: user.id, firstName: user.firstName, lastName: user.lastName, name: user.name || notion?.name };
-  const [links, requests] = await Promise.all([
+  const [links, requests, withHours] = await Promise.all([
     reserve ? ensureLinks({ repo, person, services: mine, profiles }) : repo.linksFor(email),
     repo.pendingRequestsFor(email),
+    hoursByService(profiles),
   ]);
-  return { eligible, repo, person, profiles, services: mine, sedes, rows: serviceStatuses({ services: mine, profiles, links, requests, bookingBase: appUrl() }) };
+  return { eligible, repo, person, profiles, services: mine, sedes, rows: serviceStatuses({ services: mine, profiles, links, requests, bookingBase: appUrl(), withHours }) };
+}
+
+/** Servicios con horarios cargados en Mi agenda. Si la consulta falla, null: la página no se rompe por esto. */
+async function hoursByService(profiles) {
+  if (!profiles.length) return new Set();
+  try {
+    const booking = createBookingRepositoryFromEnv();
+    const types = await booking.listBookingTypes(profiles.map((p) => p.id));
+    return servicesWithHours(types, await booking.listRules(types.map((t) => t.id)));
+  } catch {
+    return null;
+  }
 }

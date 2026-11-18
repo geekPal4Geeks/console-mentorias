@@ -84,6 +84,14 @@ export default async function MyAgendaPage({ searchParams }) {
   const googleEnabled = Boolean(googleConfigFromEnv());
   const rules = await repo.listRules(types.map((t) => t.id));
   const editingTypeId = query?.error ? Number(query?.tipo) : null;
+  // Días y horarios de cada tipo, como los usa el editor: { día: [{ start, end }] }.
+  const blocksByType = new Map();
+  for (const r of rules) {
+    const days = blocksByType.get(r.booking_type_id) ?? {};
+    (days[r.weekday] ??= []).push({ start: String(r.start_time).slice(0, 5), end: String(r.end_time).slice(0, 5) });
+    blocksByType.set(r.booking_type_id, days);
+  }
+  for (const days of blocksByType.values()) for (const blocks of Object.values(days)) blocks.sort((x, y) => x.start.localeCompare(y.start));
 
   return (
     <ReadOnlyIf on={viewingAs}>
@@ -231,11 +239,11 @@ export default async function MyAgendaPage({ searchParams }) {
 
         {types.map((type) => {
           const typeRules = rules.filter((r) => r.booking_type_id === type.id);
-          const initialBlocks = {};
-          for (const r of typeRules) {
-            (initialBlocks[r.weekday] ??= []).push({ start: String(r.start_time).slice(0, 5), end: String(r.end_time).slice(0, 5) });
-          }
-          for (const blocks of Object.values(initialBlocks)) blocks.sort((x, y) => x.start.localeCompare(y.start));
+          const initialBlocks = blocksByType.get(type.id) ?? {};
+          // Otros tipos con horarios cargados: se pueden copiar a este.
+          const copyFrom = types
+            .filter((t) => t.id !== type.id && blocksByType.has(t.id))
+            .map((t) => ({ id: t.id, name: `${t.name} · ${t.duration_minutes} min`, blocks: blocksByType.get(t.id) }));
           const slug = slugById[type.mentor_id];
           const minNotice = typeRules[0]?.min_notice_hours ?? 12;
           const link = meetingUrl(publicMentorTemplate(), { slug });
@@ -280,7 +288,7 @@ export default async function MyAgendaPage({ searchParams }) {
                       <input type="checkbox" name="active" defaultChecked={type.active} /> Ofrecer este tipo de mentoría
                     </label>
                   </div>
-                  <AvailabilityEditor initial={initialBlocks} />
+                  <AvailabilityEditor initial={initialBlocks} copyFrom={copyFrom} />
                   <p className="text-muted">
                     Horas en tu zona ({timezone.replaceAll('_', ' ')}). Puedes cargar varios bloques por día, por ejemplo mañana y tarde. Los turnos se arman según la duración de la mentoría.
                   </p>

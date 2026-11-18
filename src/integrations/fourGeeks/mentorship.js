@@ -152,7 +152,7 @@ export async function verifyStudentToken({ apiUrl, studentToken, academyId, fetc
  * Arma el cuerpo para crear un perfil de mentor en 4Geeks (POST /mentorship/academy/mentor),
  * igual al que manda el formulario "Add a mentor to service" de la plataforma.
  */
-export function buildMentorProfilePayload({ academyId, userId, email, slug, bookingUrl, serviceIds, syllabusIds = [], pricePerHour, oneLineBio = '' }) {
+export function buildMentorProfilePayload({ academyId, userId, email, slug, bookingUrl, serviceIds, syllabusIds = [], pricePerHour, oneLineBio = '', onlineMeetingUrl = null }) {
   const payload = {
     academy: Number(academyId),
     user: Number(userId),
@@ -164,6 +164,8 @@ export function buildMentorProfilePayload({ academyId, userId, email, slug, book
     one_line_bio: oneLineBio,
   };
   if (syllabusIds.length) payload.syllabus = syllabusIds.map(Number);
+  // Sala de videollamada de respaldo: 4Geeks no deja activar una agenda sin ella.
+  if (onlineMeetingUrl) payload.online_meeting_url = onlineMeetingUrl;
   return payload;
 }
 

@@ -533,6 +533,14 @@ button.btn-secondary { font: inherit; font-weight: 700; background: none; }
 .choice { display: inline-flex; align-items: center; gap: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-field); padding: 10px 16px; font-weight: 600; cursor: pointer; }
 .choice:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
 .choice:has(input:focus-visible) { box-shadow: 0 0 0 3px var(--primary-soft); }
+.copy-hours { padding-bottom: var(--space-3); margin-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+.copy-hours .field { max-width: 360px; }
+.activate-form { display: flex; flex-direction: column; gap: var(--space-2); max-width: 300px; }
+.activate-form .choice-group { flex-direction: column; gap: var(--space-2); }
+.activate-form .choice { align-items: flex-start; padding: 8px 12px; font-size: 14px; }
+.activate-form .choice input { margin-top: 3px; }
+.activate-form .choice .cell-hint { display: block; font-weight: 400; }
+.activate-form .btn-request { align-self: flex-start; }
 .dialog-form, .reason-form { display: flex; flex-direction: column; gap: var(--space-3); text-align: left; }
 
 .inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--border); }

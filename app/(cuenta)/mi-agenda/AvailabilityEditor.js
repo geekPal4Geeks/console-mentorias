@@ -7,7 +7,8 @@ const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
 
 // Días y horarios de un tipo de mentoría. Cada día puede tener varios bloques (mañana y tarde).
 // Los campos se llaman start_<día> y end_<día>; con varios bloques el formulario manda varios valores.
-export default function AvailabilityEditor({ initial }) {
+// `copyFrom`: otros tipos de mentoría con horarios ([{ id, name, blocks }]); elegir uno reemplaza los de este editor.
+export default function AvailabilityEditor({ initial, copyFrom = [] }) {
   const nextId = useRef(0);
   const withIds = (blocks) => blocks.map((b) => ({ ...b, id: nextId.current++ }));
   const [days, setDays] = useState(() => Object.fromEntries(WEEK_ORDER.map((d) => [d, withIds(initial[d] ?? [])])));
@@ -22,12 +23,34 @@ export default function AvailabilityEditor({ initial }) {
     });
   }
 
+  const [copied, setCopied] = useState(null);
+
+  function copyBlocks(event) {
+    const source = copyFrom.find((c) => String(c.id) === event.target.value);
+    event.target.value = '';
+    if (!source) return;
+    setDays(Object.fromEntries(WEEK_ORDER.map((d) => [d, withIds(source.blocks[d] ?? [])])));
+    setCopied(source.name);
+  }
+
   function removeBlock(day, id) {
     setDays((current) => ({ ...current, [day]: current[day].filter((b) => b.id !== id) }));
   }
 
   return (
     <div className="week-editor">
+      {copyFrom.length > 0 && (
+        <div className="copy-hours">
+          <label className="field">
+            <span className="field-label">Copiar días y horarios de</span>
+            <select className="field-input" defaultValue="" onChange={copyBlocks}>
+              <option value="" disabled>Elige otro tipo de mentoría…</option>
+              {copyFrom.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+          </label>
+          {copied && <p className="cell-hint" role="status">Copiados los horarios de {copied}. Revísalos y pulsa «Guardar disponibilidad».</p>}
+        </div>
+      )}
       {WEEK_ORDER.map((d) => (
         <div key={d} className="week-row">
           <span className="week-day">{WEEKDAYS[d]}</span>

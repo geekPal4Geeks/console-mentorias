@@ -20,6 +20,8 @@ const ERRORS = {
   'no-enviada': 'No se pudo enviar la solicitud. Inténtalo de nuevo en unos minutos.',
   'no-desactivada': 'No se pudo desactivar el servicio en 4Geeks. Avísale a tu Program Manager.',
   'ver-como': 'Estás viendo la página como otro mentor: no se pueden enviar solicitudes.',
+  visibilidad: 'Elige si el servicio es solo para tus alumnos o para todos.',
+  'sin-horarios': 'Antes de pedir que se active, carga tus días y horarios para ese servicio en Mi agenda.',
 };
 
 export default async function MyServicesPage({ searchParams }) {
@@ -146,12 +148,33 @@ export default async function MyServicesPage({ searchParams }) {
                             <SubmitButton className="btn-request" pendingLabel="Enviando…">Solicitar enlace propio</SubmitButton>
                           </form>
                         )}
-                        {row.canRequest && (
+                        {row.canRequest && row.kind === 'activar' && (
+                          row.hasHours === false ? (
+                            <div className="cell-hint">
+                              Para activarlo, primero carga tus días y horarios para este servicio en <Link className="link" href="/mi-agenda">Mi agenda</Link>. Puedes copiarlos de otro servicio.
+                            </div>
+                          ) : (
+                            <form action={requestService} className="request-form activate-form">
+                              <input type="hidden" name="serviceId" value={row.service.service_id} />
+                              <fieldset className="choice-group">
+                                <legend className="field-label">¿Quién puede reservarlo?</legend>
+                                <label className="choice">
+                                  <input type="radio" name="listing" value="UNLISTED" required />
+                                  <span>Solo mis alumnos <span className="cell-hint">Reservan con tu enlace; no aparece en el listado.</span></span>
+                                </label>
+                                <label className="choice">
+                                  <input type="radio" name="listing" value="ACTIVE" required />
+                                  <span>Todos <span className="cell-hint">También alumnos de otras cohortes, desde el listado.</span></span>
+                                </label>
+                              </fieldset>
+                              <SubmitButton className="btn-request" pendingLabel="Enviando…">Solicitar activar</SubmitButton>
+                            </form>
+                          )
+                        )}
+                        {row.canRequest && row.kind !== 'activar' && (
                           <form action={requestService} className="request-form">
                             <input type="hidden" name="serviceId" value={row.service.service_id} />
-                            <SubmitButton className="btn-request" pendingLabel="Enviando…">
-                              {row.kind === 'activar' ? 'Solicitar activar' : 'Solicitar dar este servicio'}
-                            </SubmitButton>
+                            <SubmitButton className="btn-request" pendingLabel="Enviando…">Solicitar dar este servicio</SubmitButton>
                           </form>
                         )}
                       </td>

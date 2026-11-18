@@ -157,3 +157,49 @@ test('activar una agenda de un solo servicio también pasa su enlace a la plataf
   assert.deepEqual(activationChanges({ profile: { slug: 'ana', service_ids: [1, 2], booking_url: 'https://calendly.com/ana' }, appUrl: app }), { status: 'ACTIVE' });
   assert.deepEqual(activationChanges({ profile: { slug: 'ana-c', service_ids: [3], booking_url: 'https://calendly.com/ana' }, appUrl: 'http://localhost:3000' }), { status: 'ACTIVE' });
 });
+
+test('sala de respaldo: la toma de la agenda preferida o de otra del mentor; null si ninguna la tiene', async () => {
+  const { findBackupMeetingUrl } = await import('../src/application/mentorRequests.js');
+  const full = { 1: { online_meeting_url: '' }, 2: { online_meeting_url: 'https://meet.example.com/ana' }, 3: { online_meeting_url: 'https://meet.example.com/otra' } };
+  const getProfile = async (p) => { if (p.id === 9) throw new Error('403'); return full[p.id]; };
+  assert.equal(await findBackupMeetingUrl({ profiles: [{ id: 9 }, { id: 1 }, { id: 2 }, { id: 3 }], getProfile }), 'https://meet.example.com/ana');
+  assert.equal(await findBackupMeetingUrl({ profiles: [{ id: 2 }, { id: 3 }], getProfile, preferId: 3 }), 'https://meet.example.com/otra');
+  assert.equal(await findBackupMeetingUrl({ profiles: [{ id: 1 }], getProfile }), null);
+});
+
+test('agenda nueva: lleva la sala de respaldo si se conoce', async () => {
+  const { buildMentorProfilePayload } = await import('../src/integrations/fourGeeks/mentorship.js');
+  const base = { academyId: 6, userId: 1, email: 'a@x.test', slug: 'ana-gp', bookingUrl: 'https://p/reservar/ana-gp', serviceIds: [5], pricePerHour: 20 };
+  assert.equal(buildMentorProfilePayload({ ...base, onlineMeetingUrl: 'https://meet.example.com/ana' }).online_meeting_url, 'https://meet.example.com/ana');
+  assert.equal('online_meeting_url' in buildMentorProfilePayload(base), false);
+});
+
+test('activar: listado o solo con el enlace, según eligió el mentor', async () => {
+  const { readListing } = await import('../src/domain/mentorLinks.js');
+  const profile = { slug: 'ana', service_ids: [3], booking_url: 'https://panel.ejemplo.com/reservar/ana' };
+  assert.equal(activationChanges({ profile, appUrl: 'https://panel.ejemplo.com', listing: 'UNLISTED' }).status, 'UNLISTED');
+  assert.equal(activationChanges({ profile, appUrl: 'https://panel.ejemplo.com', listing: 'ACTIVE' }).status, 'ACTIVE');
+  assert.equal(activationChanges({ profile, appUrl: 'https://panel.ejemplo.com' }).status, 'ACTIVE'); // solicitudes viejas
+  assert.equal(readListing('UNLISTED'), 'UNLISTED');
+  assert.equal(readListing('INVITED'), null);
+});
+
+test('horarios por servicio: solo cuentan los tipos con reglas cargadas', async () => {
+  const { servicesWithHours } = await import('../src/domain/mentorLinks.js');
+  const types = [{ id: 1, service_id: 3 }, { id: 2, service_id: 4 }, { id: 3, service_id: '5' }];
+  assert.deepEqual([...servicesWithHours(types, [{ booking_type_id: 1 }, { booking_type_id: 3 }])].sort(), [3, 5]);
+  const rows = serviceStatuses({ services: [{ service_id: 3 }, { service_id: 4 }], profiles: [], links: [], requests: [], withHours: new Set([3]) });
+  assert.deepEqual(rows.map((r) => r.hasHours), [true, false]);
+  assert.equal(serviceStatuses({ services: [{ service_id: 3 }], profiles: [], links: [], requests: [] })[0].hasHours, null);
+});
+
+test('mensajes de aprobación: servicio nuevo explica los pasos; activar dice quién puede reservar', async () => {
+  const { approvalMessage, requestMessage } = await import('../src/application/mentorRequests.js');
+  const nuevo = approvalMessage({ request: { kind: 'nuevo', service_name: 'GeekPAL' }, appUrl: 'https://p/', link: 'https://p/reservar/ana-gp' });
+  assert.match(nuevo, /Todavía no está activa/);
+  assert.match(nuevo, /https:\/\/p\/mi-agenda/);
+  assert.match(nuevo, /Solicitar activar/);
+  assert.match(approvalMessage({ request: { kind: 'activar', service_name: 'GeekPAL', listing: 'UNLISTED' }, appUrl: 'https://p' }), /Solo tus alumnos/);
+  assert.match(approvalMessage({ request: { kind: 'activar', service_name: 'GeekPAL', listing: 'ACTIVE' }, appUrl: 'https://p', newLink: 'https://p/reservar/ana' }), /ahora lleva a la plataforma/);
+  assert.match(requestMessage({ name: 'Ana', serviceName: 'GeekPAL', kind: 'activar', listing: 'UNLISTED', panelUrl: 'https://p/x' }), /solo para sus alumnos/);
+});
