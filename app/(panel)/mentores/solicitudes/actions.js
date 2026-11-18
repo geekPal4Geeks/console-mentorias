@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { getSession } from '../../../../src/session.js';
 import { staffAcademies } from '../../../../src/web/staffAccess.js';
 import { apiUrl, appUrl, optionalUser } from '../../../../src/web/currentUser.js';
@@ -111,6 +112,8 @@ export async function approveRequest(formData) {
   } else {
     await tellMentor(request.email, approvalMessage({ request, appUrl: appUrl(), link: bookingLink(appUrl(), request.slug), newLink: request.kind === 'activar' ? linkMode : null }));
   }
+  // El contador de Solicitudes del menú está en el layout: sin esto queda con el número viejo.
+  revalidatePath('/', 'layout');
   redirect(`${BACK}?aprobada=1`);
 }
 
@@ -123,6 +126,8 @@ export async function rejectRequest(formData) {
     redirect(`${BACK}?error=${encodeURIComponent('La solicitud ya no está pendiente.')}`);
   }
   await tellMentor(request.email, `Tu solicitud para *${request.service_name}* no fue aprobada por ahora.${note ? `\nComentario: ${note}` : ''}\nSi tienes dudas, escríbele a tu Program Manager.`);
+  // El contador de Solicitudes del menú está en el layout: sin esto queda con el número viejo.
+  revalidatePath('/', 'layout');
   redirect(`${BACK}?rechazada=1`);
 }
 
