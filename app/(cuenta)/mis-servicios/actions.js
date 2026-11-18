@@ -1,6 +1,7 @@
 'use server';
 
 import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
 import { requireUser, appUrl, apiUrl, publicMentorTemplate } from '../../../src/web/currentUser.js';
 import { refuseWhileViewingAs } from '../../../src/web/viewAs.js';
 import { loadMentorServices } from '../../../src/web/mentorServices.js';
@@ -72,6 +73,8 @@ export async function requestService(formData) {
   } else {
     console.warn('[requestService] sin aviso por Slack: falta SLACK_BOT_TOKEN o SLACK_ACADEMIC_CHANNEL_ID');
   }
+  // El contador de Solicitudes del menú está en el layout: sin esto queda con el número viejo.
+  revalidatePath('/', 'layout');
   redirect('/mis-servicios?enviada=1');
 }
 
