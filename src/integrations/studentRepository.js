@@ -11,6 +11,13 @@ export function createStudentRepositoryFromEnv() {
 
 const OPEN_COHORT_STATUSES = ['Prework', 'Active', 'Final Project'];
 const STUDENT_LIST_COLUMNS = 'id, user_id, name, email, cohort_id, educational_status, prework_status, absences, projects_undelivered, projects_pending_mandatory, projects_pending_optional, projects_pending_at, late_payment, alerts, slack_id';
+
+/** Lee alumnos con la columna absences_4geeks y, si todavía no existe (falta la migración 0028), sin ella. */
+async function withAbsences(query) {
+  const result = await query(', absences_4geeks');
+  return result.error?.code === '42703' ? query('') : result;
+}
+
 function check(result, operation) {
   if (result.error) throw new Error(`[${operation}] ${result.error.message}`);
   return result.data;
@@ -103,8 +110,8 @@ export function createStudentRepository(supabase) {
       const rows = [];
       for (let from = 0; ; from += 1000) {
         const data = check(
-          await supabase.from('students').select(STUDENT_LIST_COLUMNS).in('cohort_id', cohortIds).eq('archived', false)
-            .order('id').range(from, from + 999),
+          await withAbsences((extra) => supabase.from('students').select(STUDENT_LIST_COLUMNS + extra).in('cohort_id', cohortIds).eq('archived', false)
+            .order('id').range(from, from + 999)),
           'listStudentsForCohorts',
         );
         rows.push(...data);
@@ -117,8 +124,9 @@ export function createStudentRepository(supabase) {
       const rows = [];
       for (let from = 0; ; from += 1000) {
         const data = check(
-          await supabase.from('students').select('id, cohort_id, educational_status, late_payment, alerts, absences, projects_undelivered')
-            .in('cohort_id', cohortIds).eq('archived', false).order('id').range(from, from + 999),
+          await withAbsences((extra) => supabase.from('students')
+            .select(`id, cohort_id, educational_status, late_payment, alerts, absences, projects_undelivered${extra}`)
+            .in('cohort_id', cohortIds).eq('archived', false).order('id').range(from, from + 999)),
           'listStudentSummariesForCohorts',
         );
         rows.push(...data);
@@ -193,6 +201,25 @@ export function createStudentRepository(supabase) {
             .eq('cohort_id', cohortId).eq('user_id', userId),
           'saveProjectDebts',
         )));
+      }
+    },
+    /**
+     * Inasistencias según la asistencia de 4Geeks. `counts`: Map userId → cantidad; null vacía las de la cohorte
+     * (se vuelven a mostrar las de Notion).
+     */
+    async saveAbsences(cohortId, counts, atIso) {
+      if (!counts) {
+        check(await supabase.from('students').update({ absences_4geeks: null, absences_4geeks_at: null }).eq('cohort_id', cohortId), 'saveAbsences');
+        return;
+      }
+      const byCount = new Map();
+      for (const [userId, count] of counts) byCount.set(count, [...(byCount.get(count) ?? []), userId]);
+      for (const [count, userIds] of byCount) {
+        check(
+          await supabase.from('students').update({ absences_4geeks: count, absences_4geeks_at: atIso })
+            .eq('cohort_id', cohortId).in('user_id', userIds),
+          'saveAbsences',
+        );
       }
     },
     /** Módulo y día de la cohorte según 4Geeks. */

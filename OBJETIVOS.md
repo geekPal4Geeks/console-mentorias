@@ -105,6 +105,8 @@ Notion sigue vivo mientras las automatizaciones se migran una por una.
   - [x] "Proyectos por corregir" por cohorte, calculado en segundo plano desde 4Geeks (`npm run sync:projects`, `/api/cron/sync-projects`, migración 0017). Cuenta proyectos entregados (DONE, con `delivered_at`) y con revisión pendiente, pedidos por micro-cohorte y solo de los alumnos activos de la cohorte, porque las micro-cohortes se comparten. Verificado con una cohorte real el 15/11.
   - [ ] Correr `npm run sync:projects` para todas las cohortes y programar `/api/cron/sync-projects` (cada 2 o 3 horas).
   - [x] "Sin entregar" separado en obligatorios y opcionales: las tareas de 4Geeks no traen `mandatory`, así que se cruza por slug con el programa de cada micro-cohorte (antes todo contaba como obligatorio).
+  - [x] Inasistencias desde la asistencia de 4Geeks (`src/domain/attendance.js`, migración 0028): un día por cada lista en la que el alumno figura ausente, calculadas en `sync:projects`. En prework, o si todavía no se pasó lista, se muestran las de Notion.
+  - [ ] Aplicar la migración `0028_absences_4geeks.sql`, correr `npm run sync:projects` y comparar con 4Geeks.
   - [ ] Decidir cómo detectar inasistencias seguidas (aproximado por fechas de carga, o tomar lista clase por clase) y si "sin entregar" debe contar solo los proyectos obligatorios.
 - [ ] Parte 5 — Liquidación:
   - [x] `/mis-mentorias` (en Mi cuenta, solo mentores): periodo actual o anterior, académico o mes calendario; total a pagar y detalle con el motivo de cada estado. Sin pedido de revisión (no se usa).

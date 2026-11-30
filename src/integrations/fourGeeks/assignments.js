@@ -58,6 +58,14 @@ export async function fetchCohortProgress({ apiUrl, token, academyId, cohortId, 
   return { currentModule: int(cohort?.current_module), currentDay: int(cohort?.current_day), syllabus, cohort };
 }
 
+/** Registro de asistencia de una cohorte, una entrada por día de curso (ver absencesFromLog). Cuelga de la cohorte grande. */
+export async function fetchAttendanceLog({ apiUrl, token, academyId, cohortId, fetchImpl = fetch }) {
+  const log = await getJson({ apiUrl, token, academyId, path: `/admissions/academy/cohort/${Number(cohortId)}/log`, fetchImpl });
+  if (log === null) return {};
+  if (typeof log !== 'object' || Array.isArray(log)) throw new Error('[4Geeks] la respuesta de asistencia no trae el registro');
+  return log;
+}
+
 /** Nombres de los módulos del programa, en orden (los "days" del syllabus de 4Geeks). */
 export async function fetchSyllabusModules({ apiUrl, token, academyId, slug, version, fetchImpl = fetch }) {
   const data = await getJson({ apiUrl, token, academyId, path: `/admissions/syllabus/${encodeURIComponent(slug)}/version/${encodeURIComponent(version)}`, fetchImpl });

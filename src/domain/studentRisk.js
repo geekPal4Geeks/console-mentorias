@@ -1,5 +1,6 @@
 // Alertas automáticas de un alumno a partir de sus números. Funciones puras.
 // Los umbrales están acá para poder cambiarlos en un solo lugar.
+import { absencesOf } from './attendance.js';
 
 export const MAX_ABSENCES_ALLOWED = 15;
 
@@ -32,7 +33,7 @@ function levelFor(value, rule) {
  * `missedMentorships`: mentorías reservadas a las que no se presentó en los últimos 30 días.
  */
 export function riskAlerts(student, { missedMentorships = 0 } = {}, rules = RISK_RULES) {
-  const absences = Number(student.absences ?? 0);
+  const absences = Number(absencesOf(student) ?? 0);
   const undelivered = Number(student.projects_undelivered ?? 0);
   const alerts = [
     {

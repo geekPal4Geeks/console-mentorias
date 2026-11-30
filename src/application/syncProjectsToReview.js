@@ -1,7 +1,8 @@
 // Calcula cuántos proyectos esperan corrección en cada cohorte en curso y lo guarda en Supabase.
 // Va en segundo plano porque una cohorte con micro-cohortes necesita una consulta por cada una.
 import { createStaffTokenProvider } from '../integrations/fourGeeks/auth.js';
-import { fetchMicroCohortIds, fetchProjectTasks, fetchProgramProjects, fetchActiveStudentIds, fetchCohortProgress, fetchCohortModules } from '../integrations/fourGeeks/assignments.js';
+import { fetchMicroCohortIds, fetchProjectTasks, fetchProgramProjects, fetchActiveStudentIds, fetchCohortProgress, fetchCohortModules, fetchAttendanceLog } from '../integrations/fourGeeks/assignments.js';
+import { absencesFromLog } from '../domain/attendance.js';
 import { debtByStudent, debtTotals, withMandatory } from '../domain/projectDebt.js';
 
 const BATCH = 4;
@@ -52,7 +53,7 @@ export async function countForCohort({ client, cohortId, cohortSlug }) {
  * Recorre las cohortes (con `bc_cohort_id` y `academy_id`) y guarda el total de cada una.
  * Si una falla, se anota y se sigue con las demás: su número anterior no se toca.
  */
-export async function syncProjectsToReview({ cohorts, clientFor, saveCount, saveProgress = null, saveDebts = null, now, log = () => {} }) {
+export async function syncProjectsToReview({ cohorts, clientFor, saveCount, saveProgress = null, saveDebts = null, saveAbsences = null, now, log = () => {} }) {
   const result = { updated: 0, failed: 0, skipped: 0 };
   for (const cohort of cohorts) {
     if (!cohort.bc_cohort_id || !cohort.academy_id) {
@@ -75,6 +76,19 @@ export async function syncProjectsToReview({ cohorts, clientFor, saveCount, save
     } catch (error) {
       result.failed += 1;
       log(`${cohort.slug}: no se pudo calcular: ${error.message}`);
+    }
+    // Inasistencias: aparte, para que un fallo acá no afecte lo demás. En prework se cargan a mano (no se pasa lista).
+    if (saveAbsences && clientFor(cohort.academy_id).attendanceLog) {
+      try {
+        const client = clientFor(cohort.academy_id);
+        const counts = cohort.status === 'Prework' ? null : absencesFromLog(
+          await client.attendanceLog(Number(cohort.bc_cohort_id)), await client.activeStudentIds(cohort.slug),
+        );
+        await saveAbsences(cohort.id, counts, now.toISOString());
+        log(`${cohort.slug}: ${counts ? `${[...counts.values()].reduce((sum, n) => sum + n, 0)} inasistencias` : 'sin asistencia de 4Geeks, quedan las de Notion'}`);
+      } catch (error) {
+        log(`${cohort.slug}: no se pudieron calcular las inasistencias: ${error.message}`);
+      }
     }
     // Módulo y día: aparte, para que un fallo acá no afecte el conteo.
     if (saveProgress && clientFor(cohort.academy_id).progress) {
@@ -102,6 +116,7 @@ export async function runProjectsSync({ env = process.env, now = new Date(), log
   // Las micro-cohortes se repiten entre cohortes: cada lista se pide una sola vez por corrida.
   const taskLists = new Map();
   const moduleCache = new Map();
+  const activeStudents = new Map();
   const clientFor = (academyId) => ({
     // Módulo actual con su nombre (el programa de cada cohorte se pide una sola vez por corrida).
     progress: async (cohortId) => {
@@ -117,7 +132,14 @@ export async function runProjectsSync({ env = process.env, now = new Date(), log
       return { ...progress, moduleName };
     },
     microCohortIds: async (cohortId) => fetchMicroCohortIds({ apiUrl, token: await tokenProvider.get(), academyId, cohortId }),
-    activeStudentIds: async (cohortSlug) => fetchActiveStudentIds({ apiUrl, token: await tokenProvider.get(), academyId, cohortSlug }),
+    attendanceLog: async (cohortId) => fetchAttendanceLog({ apiUrl, token: await tokenProvider.get(), academyId, cohortId }),
+    activeStudentIds: (cohortSlug) => {
+      const key = `${academyId}:${cohortSlug}`;
+      if (!activeStudents.has(key)) {
+        activeStudents.set(key, tokenProvider.get().then((token) => fetchActiveStudentIds({ apiUrl, token, academyId, cohortSlug })));
+      }
+      return activeStudents.get(key);
+    },
     programProjects: async (cohortId, macroSlug) => fetchProgramProjects({ apiUrl, token: await tokenProvider.get(), academyId, cohortId, macroSlug, cache: moduleCache }),
     projectTasks: (cohortId) => {
       const key = `${academyId}:${cohortId}`;
@@ -134,6 +156,7 @@ export async function runProjectsSync({ env = process.env, now = new Date(), log
     cohorts, clientFor, now, log,
     saveCount: (id, total, at) => studentRepo.saveProjectsToReview(id, total, at),
     saveProgress: (id, progress) => studentRepo.saveCohortProgress(id, progress),
+    saveAbsences: (id, counts, at) => studentRepo.saveAbsences(id, counts, at),
     saveDebts: (id, debts, at) => studentRepo.saveProjectDebts(id, debts, at),
   });
 }

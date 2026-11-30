@@ -5,6 +5,7 @@ import { formatDateTime } from '../../../../src/web/currentUser.js';
 import { viewerTimezone } from '../../../../src/web/timezone.js';
 import { createStudentRepositoryFromEnv } from '../../../../src/integrations/studentRepository.js';
 import { skillReview, bookingStatusView, cohortStatusLabel, hasDebtSplit } from '../../../../src/domain/studentView.js';
+import { absencesOf, hasAttendance } from '../../../../src/domain/attendance.js';
 import { EducationalStatus } from '../../StudentBits.js';
 import { mockResultLabel } from '../../../../src/domain/feedback.js';
 import { SKILLS } from '../../../../src/domain/studentView.js';
@@ -111,8 +112,8 @@ export default async function StudentPage({ params, searchParams }) {
       <section className="kpis" aria-label="Indicadores del alumno">
         <article className="kpi">
           <div className="kpi-label"><span className="dot dot-warning" />Inasistencias</div>
-          <div className="kpi-value">{student.absences ?? '—'}</div>
-          <div className="kpi-note">registradas en la cohorte</div>
+          <div className="kpi-value">{absencesOf(student) ?? '—'}</div>
+          <div className="kpi-note">{hasAttendance(student) ? 'según la asistencia de 4Geeks' : 'según Notion'}</div>
         </article>
         <article className="kpi">
           <div className="kpi-label"><span className="dot dot-danger" />{hasDebtSplit(student) ? 'Obligatorios sin entregar' : 'Proyectos sin entregar'}</div>
