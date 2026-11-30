@@ -1,8 +1,8 @@
 // Calcula cuántos proyectos esperan corrección en cada cohorte en curso y lo guarda en Supabase.
 // Va en segundo plano porque una cohorte con micro-cohortes necesita una consulta por cada una.
 import { createStaffTokenProvider } from '../integrations/fourGeeks/auth.js';
-import { fetchMicroCohortIds, fetchProjectTasks, fetchActiveStudentIds, fetchCohortProgress, fetchCohortModules } from '../integrations/fourGeeks/assignments.js';
-import { debtByStudent, debtTotals } from '../domain/projectDebt.js';
+import { fetchMicroCohortIds, fetchProjectTasks, fetchProgramProjects, fetchActiveStudentIds, fetchCohortProgress, fetchCohortModules } from '../integrations/fourGeeks/assignments.js';
+import { debtByStudent, debtTotals, withMandatory } from '../domain/projectDebt.js';
 
 const BATCH = 4;
 
@@ -12,7 +12,9 @@ const BATCH = 4;
  * - Las micro-cohortes se comparten entre cohortes: solo cuentan las entregas de los alumnos de esta.
  * - Cada entrega cuenta una sola vez.
  * - `debts`: proyectos sin entregar de cada alumno (obligatorios y opcionales), solo si el cliente tiene projectTasks.
- * Devuelve { total, micros, students, debts }.
+ *   Cuáles son opcionales sale del programa (programProjects). Si no se puede leer, no hay `debts` (queda `debtsError`):
+ *   así no se pisa lo guardado con todo como obligatorio.
+ * Devuelve { total, micros, students, debts, debtsError }.
  */
 export async function countForCohort({ client, cohortId, cohortSlug }) {
   const [micros, students] = await Promise.all([client.microCohortIds(cohortId), client.activeStudentIds(cohortSlug)]);
@@ -28,11 +30,22 @@ export async function countForCohort({ client, cohortId, cohortSlug }) {
     const lists = await Promise.all(ids.slice(i, i + BATCH).map(load));
     for (const list of lists) {
       for (const task of list.toReview) if (students.has(task.userId)) tasks.add(task.id);
-      undelivered.push(...list.undelivered);
     }
+    lists.forEach((list, j) => undelivered.push(...list.undelivered.map((task) => ({ ...task, cohortId: ids[i + j] }))));
   }
   const result = { total: tasks.size, micros: onlyMicros.length, students: students.size };
-  return client.projectTasks ? { ...result, debts: debtByStudent(undelivered, students) } : result;
+  if (!client.projectTasks) return result;
+  try {
+    const programs = new Map();
+    for (let i = 0; i < ids.length; i += BATCH) {
+      const batch = ids.slice(i, i + BATCH);
+      const lists = await Promise.all(batch.map((id) => client.programProjects(id, cohortSlug)));
+      batch.forEach((id, j) => programs.set(id, lists[j]));
+    }
+    return { ...result, debts: debtByStudent(withMandatory(undelivered, programs), students) };
+  } catch (error) {
+    return { ...result, debtsError: error.message };
+  }
 }
 
 /**
@@ -47,12 +60,13 @@ export async function syncProjectsToReview({ cohorts, clientFor, saveCount, save
       continue;
     }
     try {
-      const { total, micros, students, debts } = await countForCohort({
+      const { total, micros, students, debts, debtsError } = await countForCohort({
         client: clientFor(cohort.academy_id), cohortId: Number(cohort.bc_cohort_id), cohortSlug: cohort.slug,
       });
       await saveCount(cohort.id, total, now.toISOString());
       result.updated += 1;
       log(`${cohort.slug}: ${total} por corregir (${students} alumnos activos, ${micros} micro-cohortes)`);
+      if (debtsError) log(`${cohort.slug}: no se pudo separar obligatorios y opcionales: ${debtsError}`);
       if (debts && saveDebts) {
         await saveDebts(cohort.id, debts, now.toISOString());
         const sum = debtTotals(debts);
@@ -104,6 +118,7 @@ export async function runProjectsSync({ env = process.env, now = new Date(), log
     },
     microCohortIds: async (cohortId) => fetchMicroCohortIds({ apiUrl, token: await tokenProvider.get(), academyId, cohortId }),
     activeStudentIds: async (cohortSlug) => fetchActiveStudentIds({ apiUrl, token: await tokenProvider.get(), academyId, cohortSlug }),
+    programProjects: async (cohortId, macroSlug) => fetchProgramProjects({ apiUrl, token: await tokenProvider.get(), academyId, cohortId, macroSlug, cache: moduleCache }),
     projectTasks: (cohortId) => {
       const key = `${academyId}:${cohortId}`;
       if (!taskLists.has(key)) {
