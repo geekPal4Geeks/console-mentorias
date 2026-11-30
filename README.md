@@ -1,4 +1,4 @@
-# console-mentorias
+# Consola Seguimiento
 
 Reservas de mentorías de 4Geeks con registro de realizadas, canceladas y ausencias.
 
