@@ -1,4 +1,5 @@
 // Cómo se muestran alumnos y cohortes a los mentores. Funciones puras.
+import { absencesOf } from './attendance.js';
 
 export const SKILLS = Object.freeze([
   { key: 'skill_responsibility', label: 'Responsabilidad' },
@@ -42,7 +43,7 @@ export function cohortSummary(students) {
     total: students.length,
     active: active.length,
     withAlerts: active.filter(needsAttention).length,
-    absences: active.reduce((sum, s) => sum + (s.absences ?? 0), 0),
+    absences: active.reduce((sum, s) => sum + (absencesOf(s) ?? 0), 0),
     undelivered: active.reduce((sum, s) => sum + (s.projects_undelivered ?? 0), 0),
     // Separados (de 4Geeks), solo si ya se calcularon para algún alumno; si no, null y se usa el total de Notion.
     debt: active.some(hasDebtSplit)

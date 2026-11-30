@@ -11,6 +11,7 @@ import { addAbsence } from '../../alumnos/actions.js';
 import SubmitButton from '../../../ui/SubmitButton.js';
 import ReadOnlyIf from '../../../ui/ReadOnlyIf.js';
 import { viewAsTarget } from '../../../../src/web/viewAs.js';
+import { absencesOf } from '../../../../src/domain/attendance.js';
 import { riskAlerts, riskLevel, tooManyToReview } from '../../../../src/domain/studentRisk.js';
 import { formatDateTime } from '../../../../src/web/currentUser.js';
 import { viewerTimezone } from '../../../../src/web/timezone.js';
@@ -215,7 +216,7 @@ export default async function CohortPage({ params, searchParams }) {
                           </span>
                         )}
                       </td>
-                      <td className="num">{s.absences ?? '—'}</td>
+                      <td className="num">{absencesOf(s) ?? '—'}</td>
                       {summary.debt ? (
                         <>
                           <td className="num">{hasDebtSplit(s) ? s.projects_pending_mandatory : '—'}</td>
