@@ -6,6 +6,11 @@ import { viewerTimezone } from '../../../../src/web/timezone.js';
 import { createStudentRepositoryFromEnv } from '../../../../src/integrations/studentRepository.js';
 import { skillReview, bookingStatusView, cohortStatusLabel, hasDebtSplit } from '../../../../src/domain/studentView.js';
 import { absencesOf, hasAttendance } from '../../../../src/domain/attendance.js';
+import { surveysOfStudent } from '../../../../src/domain/npsContacts.js';
+import { createNpsRepositoryFromEnv } from '../../../../src/integrations/npsRepository.js';
+import { staffAcademies } from '../../../../src/web/staffAccess.js';
+import { answerLabel } from '../../../(panel)/nps/answerLabel.js';
+import NpsScore from '../../../ui/NpsScore.js';
 import { EducationalStatus } from '../../StudentBits.js';
 import { mockResultLabel } from '../../../../src/domain/feedback.js';
 import { SKILLS } from '../../../../src/domain/studentView.js';
@@ -43,6 +48,8 @@ export const dynamic = 'force-dynamic';
 const NOTE_KIND = { note: 'Nota', mentorship_feedback: 'Feedback de mentoría', mock_result: 'Resultado de mock', cancellation: 'Cancelación' };
 const TONE_CLASS = { ok: 'status-ok', bad: 'status-bad', neutral: 'status-neutral' };
 
+const formatSurveyDay = (date) => new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
+
 // Puntaje actual como texto ('' si no tiene). Si ya viene con decimal (3.5), se ofrece tal cual para no cambiarlo sin querer.
 const scoreValue = (value) => (value === null || value === undefined ? '' : String(Number(value)));
 const scoreOptions = (value) => [...new Set(['0', '1', '2', '3', '4', '5', scoreValue(value)].filter(Boolean))].sort((a, b) => Number(a) - Number(b));
@@ -69,6 +76,15 @@ export default async function StudentPage({ params, searchParams }) {
     repo.listKnownSpecialties(),
     slackTeamId(),
   ]);
+  // Sus respuestas de NPS, solo para el staff de la sede de cada encuesta: los mentores nunca las ven.
+  let npsSurveys = [];
+  if (isStaff && student.user_id) {
+    const allowed = await staffAcademies();
+    if (allowed.length) {
+      const answers = await createNpsRepositoryFromEnv().listAnswersOfStudentForStaff(Number(student.user_id));
+      npsSurveys = surveysOfStudent(answers.filter((a) => allowed.includes(Number(a.survey?.academy_id))));
+    }
+  }
   const displayName = student.name || student.email || 'Alumno sin nombre';
   const specialtyOptions = [...new Set([...knownSpecialties, ...(student.technical_specialties ?? [])])];
   const { scores, average } = skillReview(student);
@@ -244,6 +260,27 @@ export default async function StudentPage({ params, searchParams }) {
           </ul>
         )}
       </section>
+
+      {npsSurveys.length > 0 && (
+        <section className="card" aria-labelledby="nps">
+          <h2 className="card-title" id="nps">NPS <span className="count-badge">{npsSurveys.length}</span></h2>
+          <p className="card-subtitle">Sus respuestas en las encuestas. Solo para el staff: los mentores no ven esta parte.</p>
+          {npsSurveys.map(({ survey, answers, answered, lowest }) => (answered ? (
+            <details key={survey.id} className="nps-summary">
+              <summary className="link">{formatSurveyDay(survey.survey_date)} · {survey.cohort_slug ?? 'sin cohorte'} · nota más baja: <NpsScore value={lowest} /></summary>
+              <ul className="rule-list">
+                {answers.map((a) => (
+                  <li key={a.bc_answer_id}>
+                    <span><strong>{answerLabel(a)}</strong>{a.comment && <span className="note-body"><br />{a.comment}</span>}</span>
+                    <NpsScore value={a.score} />
+                  </li>
+                ))}
+              </ul>
+              <p className="small"><Link className="link" href={`/nps/${survey.id}`}>Ver la encuesta de la cohorte</Link></p>
+            </details>
+          ) : <p key={survey.id} className="text-muted small">{formatSurveyDay(survey.survey_date)} · {survey.cohort_slug ?? 'sin cohorte'} · no respondió</p>))}
+        </section>
+      )}
 
       {isStaff && (student.geekforce_stage || student.geekforce_coach || (student.geekforce_sessions ?? []).length > 0) && (
         <section className="card" aria-labelledby="geekforce">

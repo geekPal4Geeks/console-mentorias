@@ -1,8 +1,9 @@
 import Link from 'next/link';
 import { requireStaff } from '../../../src/web/staffAccess.js';
-import { readNpsFilters, npsFiltersToQuery, loadNps } from '../../../src/web/npsView.js';
+import { readNpsFilters, npsFiltersToQuery, loadNps, loadLowScores } from '../../../src/web/npsView.js';
 import { paginate } from '../../../src/web/bookingFilters.js';
 import { summarizeNps, monthlyNps, rankPeople, npsByCohort, npsAlerts, isAnswered, normalizeName, NPS_GOOD, NPS_ALERT, LOW_PARTICIPATION } from '../../../src/domain/nps.js';
+import { pendingBySurvey, LOW_SCORE } from '../../../src/domain/npsContacts.js';
 import { academyName } from '../../../src/domain/academies.js';
 import SedeNav from '../../ui/SedeNav.js';
 import { createStudentRepositoryFromEnv } from '../../../src/integrations/studentRepository.js';
@@ -80,7 +81,9 @@ export default async function NpsPage({ searchParams }) {
   // "Para revisar" mira solo el último mes: lo anterior ya no es accionable. La comparación con la
   // encuesta anterior de la cohorte sigue usando todas las del periodo.
   const reviewSince = new Date(Date.now() - REVIEW_DAYS * 86400000).toISOString().slice(0, 10);
-  const alerts = npsAlerts(surveys).filter(({ survey }) => String(survey.survey_date) >= reviewSince);
+  const lowScores = await loadLowScores({ since: reviewSince, academyIds: scope.selected });
+  const toContact = lowScores.filter((r) => !r.contact).length;
+  const alerts = npsAlerts(surveys, { pending: pendingBySurvey(lowScores) }).filter(({ survey }) => String(survey.survey_date) >= reviewSince);
   const list = paginate(surveys, filters.page);
   const query = (extra = {}) => npsFiltersToQuery(filters, { sede: scope.value, ...extra });
   const teacherOf = new Map(people.filter((p) => p.role === 'teacher').map((p) => [p.survey_id, p.name]));
@@ -96,7 +99,10 @@ export default async function NpsPage({ searchParams }) {
             Encuestas de las cohortes, del {formatDay(filters.from)} al {formatDay(filters.to)}. Puntajes de 0 a 10: verde desde {NPS_GOOD}, rojo por debajo de {NPS_ALERT}.
           </p>
         </div>
-        <a className="chip" href={`/nps/csv?${query()}`}>Descargar CSV</a>
+        <div className="filters">
+          <Link className="chip" href={`/nps/contactar${scope.value ? `?sede=${scope.value}` : ''}`}>Alumnos por contactar <span className="count-badge">{toContact}</span></Link>
+          <a className="chip" href={`/nps/csv?${query()}`}>Descargar CSV</a>
+        </div>
       </header>
 
       {!lastSyncedAt && (
@@ -157,9 +163,9 @@ export default async function NpsPage({ searchParams }) {
           <div className="kpi-note">TA: {taAverage?.toLocaleString('es-ES') ?? '—'}</div>
         </article>
         <article className="kpi">
-          <div className="kpi-label"><span className="dot dot-warning" />Cohorte y academia</div>
+          <div className="kpi-label"><span className="dot dot-warning" />Cohorte</div>
           <div className="kpi-value">{stats.cohort?.toLocaleString('es-ES') ?? '—'}</div>
-          <div className="kpi-note">academia: {stats.academy?.toLocaleString('es-ES') ?? '—'}</div>
+          <div className="kpi-note">academia: {stats.academy?.toLocaleString('es-ES') ?? '—'} · plataforma: {stats.platform?.toLocaleString('es-ES') ?? '—'}</div>
         </article>
         <article className="kpi">
           <div className="kpi-label"><span className="dot" />Participación</div>
@@ -182,7 +188,7 @@ export default async function NpsPage({ searchParams }) {
           <div className="table-wrap table-scroll">
             <table className="table">
               <thead>
-                <tr><th scope="col">Mes</th><th scope="col" className="num">Encuestas</th><th scope="col">Total</th><th scope="col" className="num">Mentor</th><th scope="col" className="num">Cohorte</th><th scope="col" className="num">Academia</th><th scope="col" className="num">Participación</th><th scope="col" className="num">Llegan a {NPS_GOOD}</th></tr>
+                <tr><th scope="col">Mes</th><th scope="col" className="num">Encuestas</th><th scope="col">Total</th><th scope="col" className="num">Mentor</th><th scope="col" className="num">Cohorte</th><th scope="col" className="num">Academia</th><th scope="col" className="num">Plataforma</th><th scope="col" className="num">Participación</th><th scope="col" className="num">Llegan a {NPS_GOOD}</th></tr>
               </thead>
               <tbody>
                 {months.map((m) => (
@@ -193,6 +199,7 @@ export default async function NpsPage({ searchParams }) {
                     <td className="num"><NpsScore value={m.teacher} /></td>
                     <td className="num"><NpsScore value={m.cohort} /></td>
                     <td className="num"><NpsScore value={m.academy} /></td>
+                    <td className="num"><NpsScore value={m.platform} /></td>
                     <td className="num">{percent(m.participation)}</td>
                     <td className="num">{m.goodShare === null ? '—' : `${m.goodShare} %`}</td>
                   </tr>
@@ -208,7 +215,7 @@ export default async function NpsPage({ searchParams }) {
           <h2 className="card-title" id="alertas-titulo">Para revisar</h2>
           <span className="count-badge">{alerts.length}</span>
         </summary>
-        <p className="card-subtitle">Encuestas de los últimos {REVIEW_DAYS} días con puntaje por debajo de {NPS_ALERT}, caída de 1 punto o más respecto a la encuesta anterior de la cohorte, participación menor a {LOW_PARTICIPATION} %, sin respuestas, o alumnos con NPS bajo sin contactar.</p>
+        <p className="card-subtitle">Encuestas de los últimos {REVIEW_DAYS} días con puntaje por debajo de {NPS_ALERT}, caída de 1 punto o más respecto a la encuesta anterior de la cohorte, participación menor a {LOW_PARTICIPATION} % o sin respuestas. Si el puntaje es bajo, también cuántos alumnos con {LOW_SCORE} o menos faltan contactar.</p>
         {alerts.length === 0 ? <p className="text-muted">Nada para revisar en los últimos {REVIEW_DAYS} días.</p> : (
           <div className="table-wrap table-scroll">
             <table className="table">
@@ -277,7 +284,7 @@ export default async function NpsPage({ searchParams }) {
               <thead>
                 <tr>
                   <th scope="col">Fecha</th><th scope="col">Cohorte</th>{manySedes && <th scope="col">Sede</th>}<th scope="col">Mentor</th>
-                  <th scope="col" className="num">Mentor</th><th scope="col" className="num">Cohorte</th><th scope="col" className="num">Academia</th><th scope="col" className="num">Total</th>
+                  <th scope="col" className="num">Mentor</th><th scope="col" className="num">Cohorte</th><th scope="col" className="num">Academia</th><th scope="col" className="num">Plataforma</th><th scope="col" className="num">Total</th>
                   <th scope="col" className="num">Participación</th><th scope="col"><span className="visually-hidden">Detalle</span></th>
                 </tr>
               </thead>
@@ -293,9 +300,10 @@ export default async function NpsPage({ searchParams }) {
                         <td className="num"><NpsScore value={s.teacher_score} /></td>
                         <td className="num"><NpsScore value={s.cohort_score} /></td>
                         <td className="num"><NpsScore value={s.academy_score} /></td>
+                        <td className="num"><NpsScore value={s.platform_score} /></td>
                         <td className="num"><NpsScore value={s.total_score} /></td>
                       </>
-                    ) : <td className="text-muted" colSpan={4}>Sin respuestas</td>}
+                    ) : <td className="text-muted" colSpan={5}>Sin respuestas</td>}
                     <td className="num">{percent(s.participation)}</td>
                     <td className="num"><Link className="link" href={`/nps/${s.id}`}>Ver</Link></td>
                   </tr>

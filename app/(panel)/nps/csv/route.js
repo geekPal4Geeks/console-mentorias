@@ -33,6 +33,7 @@ export async function GET(request) {
     { header: 'tas', value: (s) => (tasOf.get(s.id) ?? []).join(' | ') },
     { header: 'puntaje_cohorte', value: (s) => s.cohort_score },
     { header: 'puntaje_academia', value: (s) => s.academy_score },
+    { header: 'puntaje_plataforma', value: (s) => s.platform_score },
     { header: 'total', value: (s) => s.total_score },
     { header: 'participantes', value: (s) => s.participants },
     { header: 'participacion', value: (s) => s.participation },

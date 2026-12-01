@@ -99,7 +99,7 @@ test('promedios: solo las respondidas, y qué porcentaje llega a 9', () => {
     survey(), survey({ notion_page_id: 'p2', teacher_score: 8.5, total_score: 8, participation: 60 }),
     survey({ notion_page_id: 'p3', teacher_score: 0, cohort_score: 0, academy_score: 0, total_score: 0, participation: 0 }),
   ]);
-  assert.deepEqual(stats, { surveys: 3, answered: 2, unanswered: 1, teacher: 9, cohort: 9, academy: 8.5, total: 8.5, participation: 70, goodShare: 50 });
+  assert.deepEqual(stats, { surveys: 3, answered: 2, unanswered: 1, teacher: 9, cohort: 9, academy: 8.5, platform: null, total: 8.5, participation: 70, goodShare: 50 });
   assert.equal(summarizeNps([]).total, null);
 });
 
@@ -133,12 +133,12 @@ test('por cohorte: última encuesta y cuánto cambió respecto a la anterior', (
 test('alertas: puntaje bajo, caída, poca participación, sin respuestas y alumnos sin contactar', () => {
   const alerts = npsAlerts([
     survey(),
-    survey({ notion_page_id: 'p2', survey_date: '2026-11-09', total_score: 7.5, teacher_score: 9.2, participation: 40 }),
+    survey({ id: 2, notion_page_id: 'p2', survey_date: '2026-11-09', total_score: 7.5, teacher_score: 9.2, participation: 40 }),
     survey({ notion_page_id: 'p3', cohort_id: 2, survey_date: '2026-11-01', teacher_score: 0, cohort_score: 0, academy_score: 0, total_score: 0, participation: 0 }),
-    survey({ notion_page_id: 'p4', cohort_id: 3, survey_date: '2026-10-01', total_score: 7, teacher_score: 6.5, contacted_low: true }),
-  ]);
+    survey({ notion_page_id: 'p4', cohort_id: 3, survey_date: '2026-10-01', total_score: 7, teacher_score: 6.5 }),
+  ], { pending: new Map([[2, 3]]) });
   assert.deepEqual(alerts.map((a) => [a.survey.notion_page_id, a.reasons]), [
-    ['p2', ['Puntaje bajo (total 7.5)', 'Bajó 1.5 respecto a la anterior', 'Participación baja (40 %)', 'Falta contactar a los alumnos con NPS bajo']],
+    ['p2', ['Puntaje bajo (total 7.5)', 'Bajó 1.5 respecto a la anterior', 'Participación baja (40 %)', '3 alumnos con nota baja sin contactar']],
     ['p3', ['Sin respuestas']],
     ['p4', ['Puntaje bajo (total 7, mentor 6.5)']],
   ]);

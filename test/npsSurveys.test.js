@@ -83,7 +83,7 @@ test('detalle por alumno: primero la nota más baja, al final quienes no respond
   assert.deepEqual(groups.map((g) => [g.key, g.answered, g.lowest, g.answers.length]), [[5, true, 4, 2], [6, true, 8, 1], [7, false, null, 0]]);
 });
 
-test('alertas: sin página de Notion no hay marca de "contactados", así que no se reclama; la caída se compara igual', () => {
+test('alertas: sin alumnos pendientes no se reclama contactar; la caída se compara aunque no haya página de Notion', () => {
   const s = (id, date, total, extra = {}) => ({ id, notion_page_id: null, cohort_id: 1, survey_date: date, total_score: total, teacher_score: 9, cohort_score: 9, academy_score: 9, participation: 80, contacted_low: false, ...extra });
   const alerts = npsAlerts([s(1, '2026-10-01', 9.5), s(2, '2026-11-01', 7.5), s(3, '2026-11-02', 9.5, { cohort_id: 2 })]);
   assert.deepEqual(alerts.map((a) => [a.survey.id, a.reasons]), [[2, ['Puntaje bajo (total 7.5)', 'Bajó 2 respecto a la anterior']]]);
