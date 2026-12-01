@@ -2,7 +2,7 @@
 // Lo que ya se había copiado de Notion (resumen y marcas) no se toca.
 import { normalizeName } from '../domain/nps.js';
 import {
-  isCohortSurvey, surveyDay, surveyScores, answerFromBreathecode, participantCount, teamFromCohortUsers, peopleFromAnswers, teacherScore,
+  isCohortSurvey, surveyDay, surveyScores, answerFromBreathecode, participantCount, teamFromCohortUsers, peopleFromAnswers, teacherScore, splitAcademyScores,
 } from '../domain/npsSurveys.js';
 import { parseCohortMentors } from '../domain/studentView.js';
 import { createStaffTokenProvider } from '../integrations/fourGeeks/auth.js';
@@ -77,6 +77,7 @@ export async function syncNpsSurveys({ academyIds, clientFor, repo, mentors = []
       return /assistant|^t\.?a\.?$/i.test(listed.role) ? 'ta' : 'teacher';
     };
     const { people, withoutRole } = peopleFromAnswers(answers, { team, roleOf, emailOf });
+    const scores = surveyScores(survey);
     const surveyId = await repo.saveSurvey({
       nps_id: String(survey.id),
       academy_id: cohort?.academy_id ?? stored?.academy_id ?? academyId,
@@ -85,7 +86,8 @@ export async function syncNpsSurveys({ academyIds, clientFor, repo, mentors = []
       program: cohort?.program ?? stored?.program ?? null,
       program_manager: cohort?.program_manager ?? stored?.program_manager ?? null,
       survey_date: surveyDay(survey),
-      ...surveyScores(survey),
+      ...scores,
+      ...splitAcademyScores(answers, scores.academy_score),
       teacher_score: teacherScore(answers, people),
       participants: participantCount(answers),
       source: '4geeks',

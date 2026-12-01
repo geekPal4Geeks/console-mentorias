@@ -144,6 +144,7 @@ export function summarizeNps(surveys) {
     teacher: average(answered.map((s) => s.teacher_score)),
     cohort: average(answered.map((s) => s.cohort_score)),
     academy: average(answered.map((s) => s.academy_score)),
+    platform: average(answered.map((s) => s.platform_score)),
     total: average(totals),
     participation: average(answered.map((s) => s.participation)),
     goodShare: totals.length ? Math.round((totals.filter((v) => Number(v) >= NPS_GOOD).length / totals.length) * 100) : null,
@@ -217,9 +218,10 @@ export function npsByCohort(surveys) {
 /**
  * Lo que pide atención: [{ survey, reasons }]. Motivos: puntaje bajo (total o mentor por debajo de 8), caída fuerte
  * respecto a la encuesta anterior de la misma cohorte (1 punto o más), participación baja (menos de 50 %),
- * sin respuestas, y alumnos con NPS bajo todavía sin contactar. De la más nueva a la más vieja.
+ * sin respuestas y, si el puntaje es bajo, cuántos alumnos con nota baja faltan contactar (`pending`: Map id de
+ * encuesta → cantidad). De la más nueva a la más vieja.
  */
-export function npsAlerts(surveys) {
+export function npsAlerts(surveys, { pending = new Map() } = {}) {
   const idOf = (survey) => survey.id ?? survey.notion_page_id;
   const previousOf = new Map();
   const byCohort = new Map();
@@ -245,8 +247,8 @@ export function npsAlerts(surveys) {
       if (survey.participation !== null && survey.participation !== undefined && Number(survey.participation) < LOW_PARTICIPATION) {
         reasons.push(`Participación baja (${Math.round(Number(survey.participation))} %)`);
       }
-      // La marca de "contactados" está en Notion: sin página de Notion no se sabe, y no se reclama.
-      if (low.length && survey.notion_page_id && !survey.contacted_low) reasons.push('Falta contactar a los alumnos con NPS bajo');
+      const missing = pending.get(survey.id) ?? 0;
+      if (low.length && missing) reasons.push(`${missing} ${missing === 1 ? 'alumno' : 'alumnos'} con nota baja sin contactar`);
     }
     if (reasons.length) alerts.push({ survey, reasons });
   }

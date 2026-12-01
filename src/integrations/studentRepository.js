@@ -168,6 +168,19 @@ export function createStudentRepository(supabase) {
       const byEmail = check(await supabase.from('students').select(columns).eq('email', cleanEmail).eq('archived', false).limit(1), 'findStudentForBooking');
       return byEmail[0] ?? null;
     },
+    /** Fichas de alumnos por su id de 4Geeks (una persona puede tener más de una, en cohortes distintas). */
+    async listByUserIds(userIds) {
+      const ids = [...new Set(userIds.map(Number).filter(Boolean))];
+      const rows = [];
+      for (let i = 0; i < ids.length; i += 200) {
+        rows.push(...check(
+          await supabase.from('students').select('id, user_id, email, cohort_id, slack_id, educational_status, academy_id')
+            .in('user_id', ids.slice(i, i + 200)).eq('archived', false).order('id'),
+          'listByUserIds',
+        ));
+      }
+      return rows;
+    },
     /** Nombres de alumnos por su id de 4Geeks: Map userId → nombre. */
     async namesByUserIds(userIds) {
       const ids = [...new Set(userIds.map(Number).filter(Boolean))];

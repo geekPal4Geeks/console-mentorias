@@ -90,6 +90,7 @@ export default async function MyNpsPage() {
                       <dl className="summary nps-context">
                         <div><dt>Cohorte</dt><dd><NpsScore value={s.cohort_score} /></dd></div>
                         <div><dt>Academia</dt><dd><NpsScore value={s.academy_score} /></dd></div>
+                        {s.platform_score !== null && s.platform_score !== undefined && <div><dt>Plataforma</dt><dd><NpsScore value={s.platform_score} /></dd></div>}
                         <div><dt>Total</dt><dd><NpsScore value={s.total_score} /></dd></div>
                         <div><dt>Participación</dt><dd>{s.participation === null ? '—' : `${Math.round(Number(s.participation))} %`}{s.participants ? ` de ${s.participants}` : ''}</dd></div>
                       </dl>

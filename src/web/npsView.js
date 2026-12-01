@@ -2,6 +2,7 @@
 import { displayTimezone } from './currentUser.js';
 import { localDate } from '../domain/availability.js';
 import { filterSurveys, normalizeName, resolvePeople } from '../domain/nps.js';
+import { lowScoreStudents, LOW_SCORE } from '../domain/npsContacts.js';
 import { createStudentRepositoryFromEnv } from '../integrations/studentRepository.js';
 import { createNpsRepositoryFromEnv } from '../integrations/npsRepository.js';
 
@@ -31,6 +32,15 @@ export function npsFiltersToQuery(filters, extra = {}) {
     if (value) params.set(key, String(value));
   }
   return params.toString();
+}
+
+/** Alumnos con nota baja en las encuestas desde `since` ('YYYY-MM-DD') de esas sedes, con su seguimiento. Solo para staff. */
+export async function loadLowScores({ since, academyIds }) {
+  const repo = createNpsRepositoryFromEnv();
+  const surveys = filterSurveys(await repo.listSurveys({ from: since }), { academyIds });
+  const ids = surveys.map((s) => s.id);
+  const [answers, events] = await Promise.all([repo.listLowAnswersForStaff(ids, LOW_SCORE), repo.listContactEvents(ids)]);
+  return lowScoreStudents(answers, { surveysById: new Map(surveys.map((s) => [s.id, s])), events });
 }
 
 /**

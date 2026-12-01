@@ -25,7 +25,7 @@ export function surveyDay(survey) {
   return String(survey?.sent_at ?? survey?.created_at ?? '').slice(0, 10) || null;
 }
 
-/** Puntajes y participación que da 4Geeks. El puntaje de academia incluye la pregunta sobre la plataforma. */
+/** Puntajes y participación que da 4Geeks. El de academia mezcla academia y plataforma: ver splitAcademyScores. */
 export function surveyScores(survey) {
   return {
     total_score: inRange(survey?.scores?.total, 10),
@@ -59,6 +59,15 @@ export function answerFromBreathecode(answer) {
     comment: answered ? text(answer.comment) : null,
     answered_at: answered ? (answer.created_at ?? null) : null,
   };
+}
+
+/**
+ * Academia y plataforma por separado. 4Geeks las promedia juntas en `scores.academy`, así que se calculan con las
+ * respuestas; si no hay respuestas sobre la academia, queda el puntaje que da 4Geeks (`academyScore`).
+ */
+export function splitAcademyScores(answers, academyScore) {
+  const of = (kind) => average(answers.filter((a) => a.kind === kind && a.score !== null).map((a) => a.score));
+  return { academy_score: of('academy') ?? academyScore, platform_score: of('platform') };
 }
 
 /** Alumnos a los que se envió la encuesta. null si no hay respuestas con alumno. */
