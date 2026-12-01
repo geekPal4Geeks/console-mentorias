@@ -100,7 +100,7 @@ export default async function NpsPage({ searchParams }) {
       </header>
 
       {!lastSyncedAt && (
-        <div className="notice" role="alert">Todavía no hay encuestas copiadas. Aplica la migración 0019, carga <code>NOTION_DATABASE_NPS_ID</code> y corre <code>npm run sync:nps -- --full</code>.</div>
+        <div className="notice" role="alert">Todavía no hay encuestas copiadas. Aplica las migraciones 0019 y 0029 y corre <code>npm run sync:nps -- --full</code>.</div>
       )}
 
       {scope.allowed.length > 1 && (

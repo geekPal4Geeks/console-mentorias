@@ -130,6 +130,9 @@ Notion sigue vivo mientras las automatizaciones se migran una por una.
   - [x] "Ver como" en `/mentores`: el staff abre Mi agenda, Mis mentorías y pago, Mi NPS y el feedback de un mentor de sus sedes, en solo lectura (cookie httpOnly `ver_como`, verificada en cada pedido; las acciones se rechazan).
   - [ ] Retirar los formularios manuales del dashboard y apagar los dos repos cuando las pruebas estén hechas.
 - [ ] Parte 7 — NPS:
+  - [x] El NPS sale de 4Geeks (`npm run sync:nps`, migración 0029): puntajes, participación, personas con su rol y email de la cohorte, y cada respuesta con nombre y comentario (solo staff). Se deja fuera la encuesta automática de clases en vivo.
+  - [x] Aplicar la migración `0029_nps_4geeks.sql` y correr `npm run sync:nps -- --full` (01/12: 828 de 830 encuestas desde 4Geeks).
+  - [ ] Decidir si el resumen y las marcas (bonos, visto, contactados) se vuelven a traer de Notion o se reemplazan, y qué cálculos nuevos sumar.
   - [x] Copia de la base "NPS Por cohorte" de Notion a Supabase (`npm run sync:nps`, `/api/cron/sync-nps`, migración 0019): puntajes, participación, marcas de seguimiento, personas evaluadas (mentor y TA, con email por nombre) y el resumen (comentario de la página).
   - [x] "Mi NPS" en Mi cuenta: última encuesta, promedio como mentor y como TA, y cada encuesta con cohorte, academia, total, participación y su parte del resumen. No ve los comentarios de los alumnos ni el puntaje de sus compañeros.
   - [x] "NPS" para staff: filtros por sede, fechas, mentor o TA, cohorte, programa y PM; promedios, evolución por mes, alertas, ranking de mentores y de TA, por cohorte, listado, detalle con comentarios de alumnos y descarga CSV. Verde desde 9, rojo por debajo de 8.

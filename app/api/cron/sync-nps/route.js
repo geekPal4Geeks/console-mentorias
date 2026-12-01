@@ -1,10 +1,8 @@
-// Copia las encuestas de NPS de Notion a Supabase. Para programar (por ejemplo, una vez al día).
+// Copia las encuestas de NPS recientes de 4Geeks a Supabase. Para programar (por ejemplo, una vez al día).
 // Protegida con CRON_SECRET igual que /api/cron/sync.
-import { runNpsSync } from '../../../../src/application/syncNps.js';
-import { createNotionClient } from '../../../../src/integrations/notion/notionClient.js';
-import { createSupabase } from '../../../../src/integrations/supabaseRepository.js';
-import { createNpsRepository } from '../../../../src/integrations/npsRepository.js';
-import { createBookingRepository } from '../../../../src/integrations/bookingRepository.js';
+import { runNpsSurveysSync } from '../../../../src/application/syncNpsSurveys.js';
+import { createNpsRepositoryFromEnv } from '../../../../src/integrations/npsRepository.js';
+import { createBookingRepositoryFromEnv } from '../../../../src/integrations/bookingRepository.js';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -16,9 +14,10 @@ export async function GET(request) {
   }
   const lines = [];
   try {
-    const result = await runNpsSync({
+    const result = await runNpsSurveysSync({
       log: (message) => lines.push(message),
-      deps: { createNotionClient, createSupabase, createNpsRepository, createBookingRepository },
+      repo: createNpsRepositoryFromEnv(),
+      mentors: await createBookingRepositoryFromEnv().listMentorsBasic(),
     });
     return Response.json({ ok: true, ...result, log: lines });
   } catch (error) {
