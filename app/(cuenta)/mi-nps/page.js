@@ -99,7 +99,7 @@ export default async function MyNpsPage() {
                         <summary className="link">Ver el resumen de la encuesta</summary>
                         <p className="note-body">{summary}</p>
                       </details>
-                    ) : ok && <p className="text-muted small">El resumen de esta encuesta todavía no está disponible.</p>}
+                    ) : ok && <p className="text-muted small">Esta encuesta no tiene resumen.</p>}
                   </li>
                 );
               })}

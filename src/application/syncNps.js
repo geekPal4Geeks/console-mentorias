@@ -1,4 +1,6 @@
 // Copia las encuestas de NPS de Notion ("NPS Por cohorte") a Supabase. Solo lee Notion.
+// EN PAUSA: las encuestas salen de 4Geeks (syncNpsSurveys.js). Correrlo pisaría esos puntajes. Se conserva hasta
+// decidir si el resumen y las marcas se vuelven a traer de Notion.
 import { npsFromNotionPage, surveyPeople, normalizeName, NPS_PROPERTIES } from '../domain/nps.js';
 import { parseCohortMentors } from '../domain/studentView.js';
 

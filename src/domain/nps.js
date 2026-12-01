@@ -194,7 +194,7 @@ export function rankPeople(people, surveysById, role) {
 export function npsByCohort(surveys) {
   const groups = new Map();
   for (const survey of surveys.filter(isAnswered)) {
-    const key = survey.cohort_id ?? survey.cohort_slug ?? `p:${survey.notion_page_id}`;
+    const key = survey.cohort_id ?? survey.cohort_slug ?? `p:${survey.id ?? survey.notion_page_id}`;
     if (!groups.has(key)) groups.set(key, { key, cohortId: survey.cohort_id ?? null, slug: survey.cohort_slug ?? 'Sin cohorte', program: survey.program ?? null, list: [] });
     groups.get(key).list.push(survey);
   }
@@ -220,12 +220,13 @@ export function npsByCohort(surveys) {
  * sin respuestas, y alumnos con NPS bajo todavía sin contactar. De la más nueva a la más vieja.
  */
 export function npsAlerts(surveys) {
+  const idOf = (survey) => survey.id ?? survey.notion_page_id;
   const previousOf = new Map();
   const byCohort = new Map();
   for (const survey of [...surveys].sort((a, b) => String(a.survey_date).localeCompare(String(b.survey_date)))) {
     const key = survey.cohort_id ?? survey.cohort_slug;
     if (!key || !isAnswered(survey)) continue;
-    if (byCohort.has(key)) previousOf.set(survey.notion_page_id, byCohort.get(key));
+    if (byCohort.has(key)) previousOf.set(idOf(survey), byCohort.get(key));
     byCohort.set(key, survey);
   }
   const alerts = [];
@@ -236,7 +237,7 @@ export function npsAlerts(surveys) {
     } else {
       const low = [['total', survey.total_score], ['mentor', survey.teacher_score]].filter(([, v]) => v !== null && v !== undefined && Number(v) < NPS_ALERT);
       if (low.length) reasons.push(`Puntaje bajo (${low.map(([label, v]) => `${label} ${Number(v)}`).join(', ')})`);
-      const previous = previousOf.get(survey.notion_page_id);
+      const previous = previousOf.get(idOf(survey));
       if (previous && survey.total_score !== null && previous.total_score !== null) {
         const drop = round2(Number(previous.total_score) - Number(survey.total_score));
         if (drop >= BIG_DROP) reasons.push(`Bajó ${drop} respecto a la anterior`);
@@ -244,7 +245,8 @@ export function npsAlerts(surveys) {
       if (survey.participation !== null && survey.participation !== undefined && Number(survey.participation) < LOW_PARTICIPATION) {
         reasons.push(`Participación baja (${Math.round(Number(survey.participation))} %)`);
       }
-      if (low.length && !survey.contacted_low) reasons.push('Falta contactar a los alumnos con NPS bajo');
+      // La marca de "contactados" está en Notion: sin página de Notion no se sabe, y no se reclama.
+      if (low.length && survey.notion_page_id && !survey.contacted_low) reasons.push('Falta contactar a los alumnos con NPS bajo');
     }
     if (reasons.length) alerts.push({ survey, reasons });
   }

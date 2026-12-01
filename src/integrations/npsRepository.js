@@ -51,10 +51,34 @@ export function createNpsRepository(supabase) {
     },
     /** Cohortes con lo necesario para completar cada encuesta. */
     async listCohortsForNps() {
-      return all(() => supabase.from('cohorts').select('id, notion_page_id, slug, program, program_manager, academy_id, mentors_text').order('id'), 'listCohortsForNps');
+      return all(() => supabase.from('cohorts').select('id, notion_page_id, bc_cohort_id, slug, program, program_manager, academy_id, mentors_text').order('id'), 'listCohortsForNps');
+    },
+
+    // ---------- copia desde 4Geeks
+    /** Encuestas ya guardadas: su id en 4Geeks y los datos de su cohorte. */
+    async listSurveyRefs() {
+      return all(() => supabase.from('nps_surveys').select('id, nps_id, cohort_id, cohort_slug, program, program_manager, academy_id').order('id'), 'listSurveyRefs');
+    },
+    /** Guarda una encuesta por su id de 4Geeks y devuelve su id. Las columnas que no se envían quedan como estaban. */
+    async saveSurvey(row) {
+      return check(await supabase.from('nps_surveys').upsert(row, { onConflict: 'nps_id' }).select('id').single(), 'saveSurvey').id;
+    },
+    /** Deja en la encuesta exactamente esas respuestas. */
+    async replaceAnswers(surveyId, answers) {
+      check(await supabase.from('nps_answers').delete().eq('survey_id', surveyId), 'replaceAnswers.delete');
+      const rows = answers.map((a) => ({ ...a, survey_id: surveyId }));
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        check(await supabase.from('nps_answers').upsert(rows.slice(i, i + CHUNK), { onConflict: 'bc_answer_id' }), 'replaceAnswers.insert');
+      }
     },
 
     // ---------- lectura
+    /** Respuestas de una encuesta, con nombre y comentario. Solo para staff. Vacío si falta la migración 0029. */
+    async listAnswersForStaff(surveyId) {
+      const result = await supabase.from('nps_answers').select('*').eq('survey_id', surveyId).order('bc_answer_id');
+      if (['42P01', 'PGRST205'].includes(result.error?.code)) return [];
+      return check(result, 'listAnswersForStaff');
+    },
     /** Encuestas entre dos fechas (incluidas), de la más nueva a la más vieja. Sin los comentarios de alumnos. */
     async listSurveys({ from = null, to = null } = {}) {
       return all(() => {
@@ -88,7 +112,7 @@ export function createNpsRepository(supabase) {
       if (!emails.length) return [];
       return all(() => supabase.from('nps_people').select('survey_id, role, name, email, score').in('email', emails).order('id'), 'listPeopleByEmails');
     },
-    /** Fecha de la última copia desde Notion, o null. */
+    /** Fecha de la última copia, o null. */
     async lastSyncedAt() {
       const data = check(await supabase.from('nps_surveys').select('synced_at').order('synced_at', { ascending: false }).limit(1), 'lastSyncedAt');
       return data[0]?.synced_at ?? null;

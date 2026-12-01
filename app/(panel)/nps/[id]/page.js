@@ -3,12 +3,15 @@ import { notFound } from 'next/navigation';
 import { requireStaff } from '../../../../src/web/staffAccess.js';
 import { createNpsRepositoryFromEnv } from '../../../../src/integrations/npsRepository.js';
 import { isAnswered } from '../../../../src/domain/nps.js';
+import { answersByStudent } from '../../../../src/domain/npsSurveys.js';
 import { academyName } from '../../../../src/domain/academies.js';
 import NpsScore from '../../../ui/NpsScore.js';
 
 export const dynamic = 'force-dynamic';
 
 const ROLE_LABEL = { teacher: 'Mentor', ta: 'TA' };
+const KIND_LABEL = { cohort: 'Cohorte', academy: 'Academia', platform: 'Plataforma', other: 'Otra pregunta' };
+const kindLabel = (a) => (a.kind === 'mentor' ? `Sobre ${a.mentor_name ?? 'el mentor'}` : KIND_LABEL[a.kind] ?? a.kind);
 const formatDay = (date) => new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${date}T00:00:00Z`));
 
 // Detalle de una encuesta para el staff: incluye el reporte con los comentarios de los alumnos, que los mentores no ven.
@@ -22,6 +25,9 @@ export default async function NpsSurveyPage({ params }) {
   if (!survey || (survey.academy_id && !scope.allowed.includes(Number(survey.academy_id)))) notFound();
   const people = (await repo.listPeople([survey.id])).sort((a, b) => (a.role === b.role ? a.name.localeCompare(b.name, 'es') : a.role === 'teacher' ? -1 : 1));
   const answered = isAnswered(survey);
+  const students = answersByStudent(await repo.listAnswersForStaff(survey.id));
+  const responders = students.filter((s) => s.answered);
+  const pending = students.filter((s) => !s.answered);
 
   return (
     <>
@@ -33,7 +39,7 @@ export default async function NpsSurveyPage({ params }) {
             Encuesta del {formatDay(survey.survey_date)}{survey.program ? ` · ${survey.program}` : ''}{survey.academy_id ? ` · ${academyName(survey.academy_id)}` : ''}{survey.program_manager ? ` · PM: ${survey.program_manager}` : ''}
           </p>
         </div>
-        <a className="chip" href={`https://www.notion.so/${survey.notion_page_id.replaceAll('-', '')}`} target="_blank" rel="noopener noreferrer">Abrir en Notion</a>
+        {survey.notion_page_id && <a className="chip" href={`https://www.notion.so/${survey.notion_page_id.replaceAll('-', '')}`} target="_blank" rel="noopener noreferrer">Abrir en Notion</a>}
       </header>
 
       {!answered && <div className="notice" role="status">Esta encuesta no tuvo respuestas.</div>}
@@ -62,25 +68,43 @@ export default async function NpsSurveyPage({ params }) {
             ))}
           </ul>
         )}
-        <p className="small">
+        {survey.notion_page_id && <p className="small">
           <span className={`status-badge ${survey.contacted_low ? 'status-ok' : 'status-neutral'}`}>{survey.contacted_low ? 'Alumnos con NPS bajo contactados' : 'Alumnos con NPS bajo sin contactar'}</span>{' '}
           {survey.mentor_bonus && <span className="status-badge status-ok">Bono de mentor</span>}{' '}
           {survey.group_bonus && <span className="status-badge status-ok">Bono de grupo</span>}
-        </p>
+        </p>}
       </section>
 
       <section className="card" aria-labelledby="resumen">
         <h2 className="card-title" id="resumen">Resumen para el equipo</h2>
         <p className="card-subtitle">Es lo que ven el mentor y los TA en su página.</p>
-        {survey.summary ? <p className="note-body">{survey.summary}</p> : <p className="text-muted">Todavía no hay resumen (es el comentario de la página en Notion).</p>}
+        {survey.summary ? <p className="note-body">{survey.summary}</p> : <p className="text-muted">Esta encuesta no tiene resumen.</p>}
       </section>
 
       <section className="card" aria-labelledby="reporte">
-        <h2 className="card-title" id="reporte">Comentarios de los alumnos</h2>
-        <p className="card-subtitle">Solo para el staff. Los mentores no ven esta parte.</p>
-        {survey.report_data
+        <h2 className="card-title" id="reporte">Respuestas de los alumnos {responders.length > 0 && <span className="count-badge">{responders.length}</span>}</h2>
+        <p className="card-subtitle">Solo para el staff. Los mentores no ven esta parte. Primero quienes pusieron la nota más baja.</p>
+        {responders.map((s) => (
+          <details key={s.key} className="nps-summary">
+            <summary className="link">{s.name} · nota más baja: <NpsScore value={s.lowest} /></summary>
+            <ul className="rule-list">
+              {s.answers.map((a) => (
+                <li key={a.bc_answer_id}>
+                  <span>
+                    <strong>{kindLabel(a)}</strong>
+                    {a.question && <span className="text-muted small"> · {a.question}</span>}
+                    {a.comment && <span className="note-body"><br />{a.comment}</span>}
+                  </span>
+                  <NpsScore value={a.score} />
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+        {pending.length > 0 && <p className="text-muted small">Sin responder ({pending.length}): {pending.map((s) => s.name).join(', ')}.</p>}
+        {students.length === 0 && (survey.report_data
           ? <pre className="code-block note-body">{survey.report_data}</pre>
-          : <p className="text-muted">Esta encuesta no tiene el reporte guardado. El detalle por alumno está en la página de Notion.</p>}
+          : <p className="text-muted">Esta encuesta no tiene respuestas guardadas.</p>)}
       </section>
     </>
   );

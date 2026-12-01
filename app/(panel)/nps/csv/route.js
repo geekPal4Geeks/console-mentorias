@@ -7,6 +7,9 @@ import { readNpsFilters, loadNps } from '../../../../src/web/npsView.js';
 
 export const dynamic = 'force-dynamic';
 
+// Las marcas solo existen en las encuestas que vinieron de Notion.
+const mark = (survey, value) => (survey.notion_page_id ? (value ? 'sí' : 'no') : '');
+
 export async function GET(request) {
   const params = Object.fromEntries(new URL(request.url).searchParams);
   const scope = await staffScope(params.sede);
@@ -34,9 +37,9 @@ export async function GET(request) {
     { header: 'participantes', value: (s) => s.participants },
     { header: 'participacion', value: (s) => s.participation },
     { header: 'respondida', value: (s) => (isAnswered(s) ? 'sí' : 'no') },
-    { header: 'alumnos_nps_bajo_contactados', value: (s) => (s.contacted_low ? 'sí' : 'no') },
-    { header: 'bono_mentor', value: (s) => (s.mentor_bonus ? 'sí' : 'no') },
-    { header: 'bono_grupo', value: (s) => (s.group_bonus ? 'sí' : 'no') },
+    { header: 'alumnos_nps_bajo_contactados', value: (s) => mark(s, s.contacted_low) },
+    { header: 'bono_mentor', value: (s) => mark(s, s.mentor_bonus) },
+    { header: 'bono_grupo', value: (s) => mark(s, s.group_bonus) },
   ]);
 
   // El BOM hace que Excel abra bien los acentos.
